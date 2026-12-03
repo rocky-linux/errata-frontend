@@ -42,7 +42,7 @@ docker build -t errata-frontend .
 docker run -p 8086:8086 errata-frontend
 ```
 
-The nginx config (`nginx/default.conf`) proxies `/api` to `apollo-server.apollo2production.svc.cluster.local:8000` by default, which works inside the Kubernetes cluster.
+The nginx config (`nginx/default.conf.template`) proxies `/api/v2`, `/api/v3`, `/v2` and `/mcp` to `API_UPSTREAM`, a plain-http base URL with no trailing slash that nginx fills in at startup. The image defaults it to `http://apollo-server.apollo2production.svc.cluster.local:8000`, which resolves only inside the Kubernetes cluster (nginx exits at startup when the host doesn't resolve). The Helm chart sets it from `apiBackend.url`. To run the image against another API: `docker run -p 8086:8086 -e API_UPSTREAM=http://<host>:<port> errata-frontend`.
 
 ## Deployment
 
@@ -58,6 +58,14 @@ helm install errata-frontend deploy/helm/ \
 helm upgrade errata-frontend deploy/helm/ \
   -n <namespace> \
   --set image.tag=<new-image-tag>
+
+# Point the UI at another API (http://<host>[:<port>]). Needs an image built from a commit that
+# reads API_UPSTREAM; older images ignore it and keep proxying to Apollo. Always pass image.tag:
+# without it the chart's default (latest, IfNotPresent) can leave nodes on an older cached image.
+helm upgrade errata-frontend deploy/helm/ \
+  -n <namespace> \
+  --set image.tag=<new-image-tag> \
+  --set apiBackend.url=http://rocky-errata-api.rocky-errata.svc.cluster.local:8000
 
 # Rollback
 helm rollback errata-frontend <revision> -n <namespace>
