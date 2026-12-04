@@ -8,7 +8,7 @@ RUN yarn build
 FROM nginx:alpine
 # The entrypoint renders /etc/nginx/templates/*.template into /etc/nginx/conf.d/ at startup,
 # substituting only API_UPSTREAM (so nginx's own $variables are left alone).
-ENV API_UPSTREAM=http://apollo-server.apollo2production.svc.cluster.local:8000 \
+ENV API_UPSTREAM=http://rocky-errata-api.rocky-errata.svc.cluster.local:8000 \
     NGINX_ENVSUBST_FILTER=^API_UPSTREAM$
 RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
