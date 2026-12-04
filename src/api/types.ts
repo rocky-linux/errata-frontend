@@ -41,7 +41,12 @@ export interface V2Source {
 
 export interface V2Advisory {
   id?: number;
+  /** When this Rocky Linux advisory was published. */
   publishedAt?: string;
+  /**
+   * When Rocky's Koji finished building the fix packages, despite the name. Not when the
+   * advisory was published: an advisory published from the backlog has builds years older.
+   */
   rockyPublishedAt?: string | null;
   name?: string;
   synopsis?: string;

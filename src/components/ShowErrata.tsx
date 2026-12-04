@@ -189,6 +189,21 @@ function SideRow({
   );
 }
 
+type TimelineEntry = { label: string; date?: string | null };
+
+/** Present entries in date order; undated ones keep their order and go last. */
+function sortTimeline(entries: (TimelineEntry | false | "" | null | undefined)[]): TimelineEntry[] {
+  const time = (e: TimelineEntry) => {
+    const t = e.date ? new Date(e.date).getTime() : NaN;
+    return Number.isNaN(t) ? Infinity : t;
+  };
+  return entries
+    .filter((e): e is TimelineEntry => !!e)
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => time(a.e) - time(b.e) || a.i - b.i)
+    .map(({ e }) => e);
+}
+
 function TimelineItem({
   label,
   date,
@@ -369,10 +384,9 @@ export const ShowErrata = () => {
                       </Badge>
                     )}
                     <Text fontSize="xs" color="gray.500">
-                      {errata.source ? "Upstream advisory published" : "Published"}{" "}
-                      {formatDate(errata.publishedAt)}
+                      Advisory published {formatDate(errata.publishedAt)}
                       {errata.rockyPublishedAt
-                        ? ` · Rocky Linux advisory published ${formatDate(errata.rockyPublishedAt)}`
+                        ? ` · Fix packages built ${formatDate(errata.rockyPublishedAt)}`
                         : ""}
                     </Text>
                   </HStack>
@@ -938,31 +952,30 @@ export const ShowErrata = () => {
                         Timeline
                       </Text>
                       <VStack align="stretch" spacing={3}>
-                        {cveNames.length > 0 && (
+                        {/* In date order, undated last: the fix can be built before or
+                            after the CVE and the advisory (a backlog advisory is published
+                            years after its build). */}
+                        {sortTimeline([
+                          cveNames.length > 0 && {
+                            label: "CVE published",
+                            date: earliestCvePublished,
+                          },
+                          errata.rockyPublishedAt && {
+                            label: "Fix packages built",
+                            date: errata.rockyPublishedAt,
+                          },
+                          errata.publishedAt && {
+                            label: "Advisory published",
+                            date: errata.publishedAt,
+                          },
+                        ]).map((item) => (
                           <TimelineItem
-                            label="CVE published"
-                            date={earliestCvePublished}
-                            done={!!earliestCvePublished}
+                            key={item.label}
+                            label={item.label}
+                            date={item.date}
+                            done={!!item.date}
                           />
-                        )}
-                        {errata.publishedAt && (
-                          <TimelineItem
-                            label={
-                              errata.source
-                                ? "Upstream advisory published"
-                                : "Advisory published"
-                            }
-                            date={errata.publishedAt}
-                            done
-                          />
-                        )}
-                        {errata.rockyPublishedAt && (
-                          <TimelineItem
-                            label="Rocky Linux advisory published"
-                            date={errata.rockyPublishedAt}
-                            done
-                          />
-                        )}
+                        ))}
                       </VStack>
                     </Box>
                   )}
