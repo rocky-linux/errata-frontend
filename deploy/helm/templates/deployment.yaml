@@ -20,6 +20,14 @@ spec:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            # nginx's upstream for /api/v2, /api/v3, /v2 and /mcp (nginx/default.conf.template).
+            {{- $api := required "apiBackend.url is required" .Values.apiBackend.url | trimSuffix "/" }}
+            {{- if not (regexMatch "^http://([A-Za-z0-9.-]+|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{1,5})?$" $api) }}
+            {{- fail (printf "apiBackend.url must be http://<host>[:<port>] with no path, got %q" .Values.apiBackend.url) }}
+            {{- end }}
+            - name: API_UPSTREAM
+              value: {{ $api | quote }}
           ports:
             - name: http
               containerPort: 8086

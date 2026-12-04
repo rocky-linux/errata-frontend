@@ -30,5 +30,8 @@ istio:
   gateways:
     - istio-system/base-gateway-public
 
+# Plain-http base URL of the API that nginx proxies /api/v2, /api/v3, /v2 and /mcp to:
+# http://<host>[:<port>], no path. Takes effect only with an image that reads API_UPSTREAM.
+# The new errata service: http://rocky-errata-api.rocky-errata.svc.cluster.local:8000
 apiBackend:
   url: "http://apollo-server.apollo2production.svc.cluster.local:8000"
