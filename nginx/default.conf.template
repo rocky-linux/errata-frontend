@@ -1,7 +1,7 @@
 # Production server config, baked into the image as a template. At startup the nginx image's
 # entrypoint fills in the API_UPSTREAM environment variable (the API's plain-http base URL, no
-# trailing slash) and writes /etc/nginx/conf.d/default.conf. The Dockerfile defaults it to Apollo
-# in apollo2production; the Helm chart sets it from apiBackend.url. nginx/local.conf is the same
+# trailing slash) and writes /etc/nginx/conf.d/default.conf. The Dockerfile defaults it to the
+# errata service (rocky-errata-api in rocky-errata); the Helm chart sets it from apiBackend.url. nginx/local.conf is the same
 # config for rocky-errata-service's docker compose; keep the two in sync except for the upstream.
 server {
     listen 8086;

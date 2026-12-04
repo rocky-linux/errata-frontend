@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Link as RouterLink } from "react-router-dom";
 
 export function FeedsPage() {
-  // The SPA's nginx proxies /mcp to Apollo, so the endpoint is this site's own origin.
+  // The SPA's nginx proxies /mcp to the API, so the endpoint is this site's own origin.
   const mcpUrl = `${window.location.origin}/mcp`;
 
   useEffect(() => {

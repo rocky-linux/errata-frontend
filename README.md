@@ -35,14 +35,14 @@ Output goes to `dist/`.
 
 ## Container
 
-The production container uses nginx to serve static assets and proxy `/api` requests to the apollo-server backend.
+The production container uses nginx to serve static assets and proxy the API paths to the errata service (`API_UPSTREAM`, below).
 
 ```bash
 docker build -t errata-frontend .
 docker run -p 8086:8086 errata-frontend
 ```
 
-The nginx config (`nginx/default.conf.template`) proxies `/api/v2`, `/api/v3`, `/v2` and `/mcp` to `API_UPSTREAM`, a plain-http base URL with no trailing slash that nginx fills in at startup. The image defaults it to `http://apollo-server.apollo2production.svc.cluster.local:8000`, which resolves only inside the Kubernetes cluster (nginx exits at startup when the host doesn't resolve). The Helm chart sets it from `apiBackend.url`. To run the image against another API: `docker run -p 8086:8086 -e API_UPSTREAM=http://<host>:<port> errata-frontend`.
+The nginx config (`nginx/default.conf.template`) proxies `/api/v2`, `/api/v3`, `/v2` and `/mcp` to `API_UPSTREAM`, a plain-http base URL with no trailing slash that nginx fills in at startup. The image and the Helm chart default it to the errata service, `http://rocky-errata-api.rocky-errata.svc.cluster.local:8000`, which resolves only inside the Kubernetes cluster (nginx exits at startup when the host doesn't resolve). The Helm chart sets it from `apiBackend.url`. To run the image against another API: `docker run -p 8086:8086 -e API_UPSTREAM=http://<host>:<port> errata-frontend`.
 
 ## Deployment
 
@@ -59,13 +59,14 @@ helm upgrade errata-frontend deploy/helm/ \
   -n <namespace> \
   --set image.tag=<new-image-tag>
 
-# Point the UI at another API (http://<host>[:<port>]). Needs an image built from a commit that
-# reads API_UPSTREAM; older images ignore it and keep proxying to Apollo. Always pass image.tag:
-# without it the chart's default (latest, IfNotPresent) can leave nodes on an older cached image.
+# Point the UI at another API (http://<host>[:<port>]); the default is the errata service. Needs
+# an image built from a commit that reads API_UPSTREAM; older images ignore it and keep proxying
+# to Apollo. Always pass image.tag: without it the chart's default (latest, IfNotPresent) can
+# leave nodes on an older cached image. Back to Apollo:
 helm upgrade errata-frontend deploy/helm/ \
   -n <namespace> \
   --set image.tag=<new-image-tag> \
-  --set apiBackend.url=http://rocky-errata-api.rocky-errata.svc.cluster.local:8000
+  --set apiBackend.url=http://apollo-server.apollo2production.svc.cluster.local:8000
 
 # Rollback
 helm rollback errata-frontend <revision> -n <namespace>
@@ -78,7 +79,7 @@ Production values override: `deploy/helm/values-production.yaml`
 - **Framework:** React 18, TypeScript, Chakra UI v2, Tailwind CSS
 - **Build:** Vite
 - **Production server:** nginx (static files + reverse proxy)
-- **API:** Proxies to [apollo-server](https://github.com/resf/distro-tools/tree/main/apollo/server) V2 compatibility API
+- **API:** Proxies to the errata service's V2 compatibility API (`/v2`), `/api/v3` and `/mcp`
 - **CI:** GitHub Actions builds and pushes to `ghcr.io/rocky-linux/errata-frontend`
 
 ## Public tracker
