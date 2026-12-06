@@ -904,10 +904,16 @@ function PackageDetails({
                 </Text>
               )}
             </Text>
-            <Text color={muted}>Advisory date</Text>
-            <Text>{formatDay(advisory?.publishedAt || item.advisories[0]?.published)}</Text>
-            <Text color={muted}>Rocky published</Text>
-            <Text>{formatDay(advisory?.rockyPublishedAt)}</Text>
+            <Text color={muted}>Advisory published</Text>
+            {/* Without an advisory for this release, item.advisories can be other
+                releases' advisories: show no date rather than one of theirs. */}
+            <Text>
+              {item.advisory
+                ? formatDay(advisory?.publishedAt || item.advisories[0]?.published)
+                : "—"}
+            </Text>
+            <Text color={muted}>Fix packages built</Text>
+            <Text>{item.advisory ? formatDay(advisory?.rockyPublishedAt) : "—"}</Text>
             <Text color={muted}>Verified RPM availability</Text>
             <Text>not performed</Text>
             <Text color={muted}>Evidence</Text>
