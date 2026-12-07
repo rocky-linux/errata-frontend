@@ -32,13 +32,12 @@ import { useParams, Link as RouterLink } from "react-router-dom";
 import { getAdvisory } from "../api/client";
 import type { V2Advisory } from "../api/types";
 import {
+  advisoryCvss,
   cvssScoreToSeverity,
-  cvssVector,
   nvdDetailUrl,
   parseCvss3Metrics,
   nvdExploitMaturity,
-  parseScore,
-  pickPrimaryNvd,
+  pickPrimaryAdvisoryCve,
   severityColor,
   storedText,
 } from "../lib/nvd";
@@ -52,6 +51,7 @@ import {
 } from "./VulnerabilityDetails";
 import {
   CvssBadge,
+  CvssSourceNote,
   EpssMiniBar,
   ErrataMetricsStrip,
   ErrataTitleShield,
@@ -256,10 +256,8 @@ export const ShowErrata = () => {
     items: nvdItems,
     loading: nvdLoading,
     failed: nvdFailed,
-    primary: nvdPrimary,
   } = useNvdCves(cveNames);
 
-  const primary = nvdPrimary ?? pickPrimaryNvd(nvdItems);
   const kevListed = nvdItems.some((i) => i.kev_listed);
   const pkgName = errata ? primaryPackageName(errata) : null;
   const arches = errata ? collectArches(errata) : [];
@@ -289,6 +287,15 @@ export const ShowErrata = () => {
     for (const row of nvdItems) m.set(row.cve_id.toUpperCase(), row);
     return m;
   }, [nvdItems]);
+
+  // The header shows the CVE with the highest advisory (Red Hat) score; NVD supplies the rest.
+  const primary = useMemo(
+    () =>
+      pickPrimaryAdvisoryCve(errata?.cves ?? [], (name) =>
+        nvdById.get(name.toUpperCase())
+      ),
+    [errata, nvdById]
+  );
 
   useEffect(() => {
     if (id) document.title = id;
@@ -420,18 +427,29 @@ export const ShowErrata = () => {
                 <Box mt={4} pt={4} borderTopWidth="1px" borderColor={borderColor}>
                   {primary && (
                     <Text fontSize="xs" color={muted} mb={2}>
-                      NVD scores for {primary.cve_id}
+                      {primary.cvss.score === null
+                        ? "CVE (no CVSS v3 score from Red Hat or NVD)"
+                        : `${cveNames.length > 1 ? "Highest-scored CVE" : "CVE"} (${
+                            primary.cvss.source === "nvd"
+                              ? "NVD CVSS; Red Hat has no score for this advisory's CVEs"
+                              : "Red Hat CVSS"
+                          })`}
+                      : {primary.cveId}
                       {cveNames.length > 1
-                        ? ", the highest-scored CVE on this advisory. The others are listed under Vulnerabilities"
+                        ? ". The others are listed under Vulnerabilities"
                         : ""}
-                      . The CVSS band is not the advisory severity
+                      . EPSS and exploit maturity are from NVD. The CVSS band is
+                      not the advisory severity
                       {errata.type === "TYPE_SECURITY"
                         ? ` (${severityToText(errata.severity)})`
                         : ""}
                       .
                     </Text>
                   )}
-                  <ErrataMetricsStrip primary={primary} />
+                  <ErrataMetricsStrip
+                    primary={primary?.nvd}
+                    cvss={primary?.cvss}
+                  />
                 </Box>
               )}
             </Box>
@@ -496,9 +514,8 @@ export const ShowErrata = () => {
                             <VStack align="stretch" spacing={3}>
                               {errata.cves?.map((cve, idx) => {
                                 const nvd = nvdById.get(cve.name.toUpperCase());
-                                const score =
-                                  parseScore(nvd?.cvss_v3_score) ??
-                                  parseScore(cve.cvss3BaseScore);
+                                const cvss = advisoryCvss(cve, nvd);
+                                const score = cvss.score;
                                 const sev = cvssScoreToSeverity(score);
                                 return (
                                   <Box key={idx}>
@@ -515,7 +532,10 @@ export const ShowErrata = () => {
                                       >
                                         {cve.name}
                                       </Link>
-                                      <CvssBadge score={score} severity={sev} />
+                                      <HStack spacing={2}>
+                                        <CvssSourceNote cvss={cvss} />
+                                        <CvssBadge score={score} severity={sev} />
+                                      </HStack>
                                     </HStack>
                                     {nvd?.description && (
                                       <Text fontSize="xs" color={muted} mt={1} noOfLines={2}>
@@ -564,13 +584,10 @@ export const ShowErrata = () => {
                       <VStack align="stretch" spacing={4}>
                         {errata.cves?.map((cve, idx) => {
                           const nvd = nvdById.get(cve.name.toUpperCase());
-                          const score =
-                            parseScore(nvd?.cvss_v3_score) ??
-                            parseScore(cve.cvss3BaseScore);
+                          const cvss = advisoryCvss(cve, nvd);
+                          const score = cvss.score;
                           const sev = cvssScoreToSeverity(score);
-                          const metrics = parseCvss3Metrics(
-                            cvssVector(nvd?.cvss_v3_vector) || cvssVector(cve.cvss3ScoringVector)
-                          );
+                          const metrics = parseCvss3Metrics(cvss.vector);
                           return (
                             <Box
                               key={idx}
@@ -598,6 +615,7 @@ export const ShowErrata = () => {
                                   >
                                     {sev}
                                   </Text>
+                                  <CvssSourceNote cvss={cvss} />
                                   <CvssBadge score={score} severity={sev} />
                                 </HStack>
                               </HStack>

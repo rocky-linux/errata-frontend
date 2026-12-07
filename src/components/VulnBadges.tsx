@@ -10,6 +10,7 @@ import {
   parseScore,
   severityColor,
   severityGaugePercent,
+  type AdvisoryCvss,
   type CvssSeverityLabel,
   type NvdCve,
 } from "../lib/nvd";
@@ -96,9 +97,12 @@ function ShieldMini() {
 export function CvssScoreCard({
   label,
   score,
+  secondary,
 }: {
   label: string;
   score: number | null;
+  /** A small labelled second value, such as NVD's differing score. */
+  secondary?: ReactNode;
 }) {
   const border = useColorModeValue("gray.200", "gray.600");
   const bg = useColorModeValue("gray.50", "gray.900");
@@ -133,6 +137,7 @@ export function CvssScoreCard({
             <Text fontSize="xs" fontWeight="bold" color={severityColor(sev)}>
               {sev}
             </Text>
+            {secondary}
           </HStack>
           <Box
             mt={2}
@@ -291,21 +296,69 @@ export function ExploitMaturityChip({ label }: { label?: string | null }) {
   );
 }
 
-/** Full hero metrics strip matching the errata mockup. */
-export function ErrataMetricsStrip({ primary }: { primary?: NvdCve }) {
+/** Who a CVSS score on an advisory page comes from: the advisory's stored score is Red Hat's. */
+export function cvssSourceLabel(source: AdvisoryCvss["source"]): string | null {
+  return source === "advisory" ? "Red Hat" : source === "nvd" ? "NVD" : null;
+}
+
+/**
+ * Small text beside an advisory CVE's CVSS badge: "NVD 9.8" when NVD scores the CVE differently
+ * from the advisory (Red Hat), or "NVD" when the shown score is NVD's because the advisory has none.
+ */
+export function CvssSourceNote({ cvss }: { cvss: AdvisoryCvss }) {
+  const muted = useColorModeValue("gray.500", "gray.400");
+  if (cvss.source === "nvd" && cvss.score !== null) {
+    return (
+      <Tooltip label="The advisory has no CVSS score for this CVE; this is NVD's score.">
+        <Text as="span" fontSize="xs" color={muted} whiteSpace="nowrap">
+          NVD
+        </Text>
+      </Tooltip>
+    );
+  }
+  if (cvss.source === "advisory" && cvss.nvdScore !== null) {
+    return (
+      <Tooltip label="NVD's CVSS v3 score. The advisory uses Red Hat's score.">
+        <Text as="span" fontSize="xs" color={muted} whiteSpace="nowrap">
+          NVD {cvss.nvdScore.toFixed(1)}
+        </Text>
+      </Tooltip>
+    );
+  }
+  return null;
+}
+
+/**
+ * Full hero metrics strip matching the errata mockup. The CVSS v3 score, vector and band come
+ * from ``cvss`` (the advisory's Red Hat score, else NVD's); ``primary`` is the CVE's NVD record,
+ * which supplies the enrichment: CVSS v4, EPSS and exploit maturity.
+ */
+export function ErrataMetricsStrip({
+  primary,
+  cvss,
+}: {
+  primary?: NvdCve;
+  cvss?: AdvisoryCvss;
+}) {
   const border = useColorModeValue("gray.200", "gray.600");
   const bg = useColorModeValue("gray.50", "gray.900");
   const muted = useColorModeValue("gray.500", "gray.400");
-  const v3 = parseScore(primary?.cvss_v3_score);
+  const v3 = cvss?.score ?? null;
+  const v3Vector = cvss?.vector ?? null;
+  const v3Source = cvssSourceLabel(cvss?.source ?? null);
   const v4 = parseScore(primary?.cvss_v4_score);
-  const metrics = parseCvss3Metrics(primary?.cvss_v3_vector);
+  const metrics = parseCvss3Metrics(v3Vector);
   const sev = cvssScoreToSeverity(v3);
   const showV4 = v4 !== null;
 
   return (
     <HStack spacing={3} align="stretch" flexWrap="wrap">
-      <CvssScoreCard label={`${cvssV3Label(primary?.cvss_v3_vector)} Base Score`} score={v3} />
-      {showV4 && <CvssScoreCard label="CVSS v4.0 Base Score" score={v4} />}
+      <CvssScoreCard
+        label={`${v3Source ? `${v3Source} ` : ""}${cvssV3Label(v3Vector)} Base Score`}
+        score={v3}
+        secondary={cvss && <CvssSourceNote cvss={cvss} />}
+      />
+      {showV4 && <CvssScoreCard label="NVD CVSS v4.0 Base Score" score={v4} />}
       <Box borderWidth="1px" borderColor={border} borderRadius="md" bg={bg} px={3} py={2.5} minW="120px">
         <Text fontSize="2xs" textTransform="uppercase" color={muted} mb={1}>
           CVSS band
@@ -315,7 +368,7 @@ export function ErrataMetricsStrip({ primary }: { primary?: NvdCve }) {
         </Text>
         {v3 !== null && (
           <Text fontSize="2xs" color="gray.500">
-            ({cvssV3Label(primary?.cvss_v3_vector)})
+            ({v3Source ? `${v3Source} ` : ""}{cvssV3Label(v3Vector)})
           </Text>
         )}
       </Box>

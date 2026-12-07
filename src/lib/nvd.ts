@@ -180,6 +180,101 @@ export function pickPrimaryNvd(items: NvdCve[]): NvdCve | undefined {
   })[0];
 }
 
+/** The CVSS fields an advisory stores for one of its CVEs (Red Hat's per-advisory score). */
+export interface AdvisoryCveScore {
+  cvss3BaseScore?: string | null;
+  cvss3ScoringVector?: string | null;
+}
+
+/** The CVSS v3 score to show for a CVE on an advisory page, and where it came from. */
+export interface AdvisoryCvss {
+  score: number | null;
+  vector: string | null;
+  /** "advisory": the advisory's stored (Red Hat) score; "nvd": NVD, used only as a fallback. */
+  source: "advisory" | "nvd" | null;
+  /** NVD's v3 score when it differs from the advisory's; shown as a labelled secondary value. */
+  nvdScore: number | null;
+}
+
+/**
+ * Red Hat's per-advisory CVSS is authoritative for the advisory; NVD is supplementary. Use the
+ * advisory's stored score and vector, and NVD's only when the advisory has no score for the CVE.
+ * The vector always comes from the same source as the score, so the metrics match the number.
+ */
+export function advisoryCvss(
+  cve?: AdvisoryCveScore | null,
+  nvd?: NvdCve | null
+): AdvisoryCvss {
+  const advisoryScore = parseScore(cve?.cvss3BaseScore);
+  const nvdScore = parseScore(nvd?.cvss_v3_score);
+  if (advisoryScore !== null) {
+    return {
+      score: advisoryScore,
+      vector: cvssVector(cve?.cvss3ScoringVector),
+      source: "advisory",
+      nvdScore: nvdScore !== null && nvdScore !== advisoryScore ? nvdScore : null,
+    };
+  }
+  const nvdVector = cvssVector(nvd?.cvss_v3_vector);
+  if (nvdScore !== null || nvdVector) {
+    return { score: nvdScore, vector: nvdVector, source: "nvd", nvdScore: null };
+  }
+  const advisoryVector = cvssVector(cve?.cvss3ScoringVector);
+  return {
+    score: null,
+    vector: advisoryVector,
+    source: advisoryVector ? "advisory" : null,
+    nvdScore: null,
+  };
+}
+
+/** The CVE the advisory header describes, its CVSS v3 to show, and NVD's record for enrichment. */
+export interface PrimaryAdvisoryCve<C> {
+  cveId: string;
+  /** The advisory's CVE row; undefined only when the header falls back to an NVD record alone. */
+  cve?: C;
+  cvss: AdvisoryCvss;
+  nvd?: NvdCve;
+}
+
+/**
+ * The CVE for the advisory header, chosen so NVD can never outrank Red Hat:
+ * 1. the CVE with the highest advisory (Red Hat) score, if any CVE on the advisory has one;
+ * 2. otherwise the CVE with the highest NVD v3 score (labelled NVD);
+ * 3. otherwise no v3 score exists anywhere: the NVD record pickPrimaryNvd picks, so the header
+ *    still shows NVD's EPSS, CVSS v4 and exploit data, with no v3 score.
+ * Ties keep the advisory's CVE order. Undefined when there is nothing to show.
+ */
+export function pickPrimaryAdvisoryCve<C extends AdvisoryCveScore & { name: string }>(
+  cves: C[],
+  nvdFor: (cveId: string) => NvdCve | undefined
+): PrimaryAdvisoryCve<C> | undefined {
+  let best: PrimaryAdvisoryCve<C> | undefined;
+  for (const cve of cves) {
+    const score = parseScore(cve.cvss3BaseScore);
+    if (score === null) continue;
+    if (!best || score > (best.cvss.score ?? -1)) {
+      const nvd = nvdFor(cve.name);
+      best = { cveId: cve.name, cve, cvss: advisoryCvss(cve, nvd), nvd };
+    }
+  }
+  if (best) return best;
+
+  for (const cve of cves) {
+    const nvd = nvdFor(cve.name);
+    const cvss = advisoryCvss(cve, nvd);
+    if (cvss.score === null) continue;
+    if (!best || cvss.score > (best.cvss.score ?? -1)) best = { cveId: cve.name, cve, cvss, nvd };
+  }
+  if (best) return best;
+
+  const records = cves.map((c) => nvdFor(c.name)).filter((n): n is NvdCve => Boolean(n));
+  const nvd = pickPrimaryNvd(records);
+  if (!nvd) return undefined;
+  const cve = cves.find((c) => c.name.toUpperCase() === nvd.cve_id.toUpperCase());
+  return { cveId: cve?.name ?? nvd.cve_id, cve, cvss: advisoryCvss(cve, nvd), nvd };
+}
+
 /** CVSS temporal exploit-maturity ladder (1–4 filled dots). */
 export const EXPLOIT_MATURITY_LEVELS = [
   "Unproven",
