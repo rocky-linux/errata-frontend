@@ -306,6 +306,7 @@ export function CveDetailPage() {
   const patched = detail.contexts.filter((item) => item.status === "Patch available");
   const vendor = patched.length ? detail.severity : null;
   const sources = detail.sources;
+  // Show the score the API returns; its source goes only in the info hint, not on the card.
   const cvssSource =
     score === null
       ? null
@@ -399,9 +400,6 @@ export function CveDetailPage() {
                 </Badge>
               )}
             </HStack>
-            <Text fontSize="xs" color={muted}>
-              ({cvssSource || "not recorded"})
-            </Text>
           </MetricCard>
           <MetricCard
             title="EPSS"

@@ -941,7 +941,7 @@ export function CveList() {
                   <SortHeader
                     label="CVSS v3"
                     column="cvss"
-                    tooltip="Highest CVSS v3 score stored on NVD or, if NVD has none, on a Rocky advisory. It can differ from the vendor severity."
+                    tooltip="Highest CVSS v3 score stored for this CVE. It can differ from the vendor severity."
                   />
                   <SortHeader label="Affected releases" column="product" />
                   <SortHeader label="Remediation status" column="status" />
@@ -952,7 +952,7 @@ export function CveList() {
                   <SortHeader label="CVE" column="cve" />
                   <SortHeader label="Vendor severity" column="severity" />
                   <Th>
-                    <Hint label="Band for the CVSS v3 score stored on NVD or, if NVD has none, on the Rocky advisory. It can differ from the vendor severity.">
+                    <Hint label="Band for the CVSS v3 score stored for this CVE. It can differ from the vendor severity.">
                       CVSS
                     </Hint>
                   </Th>

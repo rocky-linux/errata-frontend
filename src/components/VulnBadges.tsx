@@ -2,12 +2,12 @@ import { Box, HStack, Text, Tooltip, useColorModeValue } from "@chakra-ui/react"
 import type { ReactNode } from "react";
 
 import {
+  cvssFallbackTitle,
   cvssScoreToSeverity,
   cvssV3Label,
   exploitMaturityRank,
   nvdExploitMaturity,
   parseCvss3Metrics,
-  parseScore,
   severityColor,
   severityGaugePercent,
   type AdvisoryCvss,
@@ -97,12 +97,12 @@ function ShieldMini() {
 export function CvssScoreCard({
   label,
   score,
-  secondary,
+  title,
 }: {
   label: string;
   score: number | null;
-  /** A small labelled second value, such as NVD's differing score. */
-  secondary?: ReactNode;
+  /** Hover text, such as the note that the score is NVD's fallback. */
+  title?: string;
 }) {
   const border = useColorModeValue("gray.200", "gray.600");
   const bg = useColorModeValue("gray.50", "gray.900");
@@ -120,6 +120,7 @@ export function CvssScoreCard({
       py={2.5}
       minW="120px"
       flex="1"
+      title={title}
     >
       <Text fontSize="2xs" textTransform="uppercase" color={muted} mb={1}>
         {label}
@@ -137,7 +138,6 @@ export function CvssScoreCard({
             <Text fontSize="xs" fontWeight="bold" color={severityColor(sev)}>
               {sev}
             </Text>
-            {secondary}
           </HStack>
           <Box
             mt={2}
@@ -296,42 +296,11 @@ export function ExploitMaturityChip({ label }: { label?: string | null }) {
   );
 }
 
-/** Who a CVSS score on an advisory page comes from: the advisory's stored score is Red Hat's. */
-export function cvssSourceLabel(source: AdvisoryCvss["source"]): string | null {
-  return source === "advisory" ? "Red Hat" : source === "nvd" ? "NVD" : null;
-}
-
-/**
- * Small text beside an advisory CVE's CVSS badge: "NVD 9.8" when NVD scores the CVE differently
- * from the advisory (Red Hat), or "NVD" when the shown score is NVD's because the advisory has none.
- */
-export function CvssSourceNote({ cvss }: { cvss: AdvisoryCvss }) {
-  const muted = useColorModeValue("gray.500", "gray.400");
-  if (cvss.source === "nvd" && cvss.score !== null) {
-    return (
-      <Tooltip label="The advisory has no CVSS score for this CVE; this is NVD's score.">
-        <Text as="span" fontSize="xs" color={muted} whiteSpace="nowrap">
-          NVD
-        </Text>
-      </Tooltip>
-    );
-  }
-  if (cvss.source === "advisory" && cvss.nvdScore !== null) {
-    return (
-      <Tooltip label="NVD's CVSS v3 score. The advisory uses Red Hat's score.">
-        <Text as="span" fontSize="xs" color={muted} whiteSpace="nowrap">
-          NVD {cvss.nvdScore.toFixed(1)}
-        </Text>
-      </Tooltip>
-    );
-  }
-  return null;
-}
-
 /**
  * Full hero metrics strip matching the errata mockup. The CVSS v3 score, vector and band come
- * from ``cvss`` (the advisory's Red Hat score, else NVD's); ``primary`` is the CVE's NVD record,
- * which supplies the enrichment: CVSS v4, EPSS and exploit maturity.
+ * from ``cvss`` (the advisory's Red Hat score, else NVD's as a silent fallback); ``primary`` is
+ * the CVE's NVD record, which supplies enrichment only: EPSS and exploit maturity. NVD's own
+ * scores (v3 or v4) are not shown beside Red Hat's.
  */
 export function ErrataMetricsStrip({
   primary,
@@ -345,21 +314,25 @@ export function ErrataMetricsStrip({
   const muted = useColorModeValue("gray.500", "gray.400");
   const v3 = cvss?.score ?? null;
   const v3Vector = cvss?.vector ?? null;
-  const v3Source = cvssSourceLabel(cvss?.source ?? null);
-  const v4 = parseScore(primary?.cvss_v4_score);
+  // Red Hat's score is named; NVD's fallback is not, beyond a hover note.
+  const v3Label = `${cvss?.source === "advisory" ? "Red Hat " : ""}${cvssV3Label(v3Vector)}`;
+  const fallbackTitle = cvssFallbackTitle(cvss);
   const metrics = parseCvss3Metrics(v3Vector);
   const sev = cvssScoreToSeverity(v3);
-  const showV4 = v4 !== null;
 
   return (
     <HStack spacing={3} align="stretch" flexWrap="wrap">
-      <CvssScoreCard
-        label={`${v3Source ? `${v3Source} ` : ""}${cvssV3Label(v3Vector)} Base Score`}
-        score={v3}
-        secondary={cvss && <CvssSourceNote cvss={cvss} />}
-      />
-      {showV4 && <CvssScoreCard label="NVD CVSS v4.0 Base Score" score={v4} />}
-      <Box borderWidth="1px" borderColor={border} borderRadius="md" bg={bg} px={3} py={2.5} minW="120px">
+      <CvssScoreCard label={`${v3Label} Base Score`} score={v3} title={fallbackTitle} />
+      <Box
+        borderWidth="1px"
+        borderColor={border}
+        borderRadius="md"
+        bg={bg}
+        px={3}
+        py={2.5}
+        minW="120px"
+        title={fallbackTitle}
+      >
         <Text fontSize="2xs" textTransform="uppercase" color={muted} mb={1}>
           CVSS band
         </Text>
@@ -368,7 +341,7 @@ export function ErrataMetricsStrip({
         </Text>
         {v3 !== null && (
           <Text fontSize="2xs" color="gray.500">
-            ({v3Source ? `${v3Source} ` : ""}{cvssV3Label(v3Vector)})
+            ({v3Label})
           </Text>
         )}
       </Box>
@@ -414,9 +387,12 @@ export function ErrataTitleShield() {
 export function CvssBadge({
   score,
   severity,
+  title,
 }: {
   score: number | null;
   severity: CvssSeverityLabel;
+  /** Hover text, such as the note that the score is NVD's fallback. */
+  title?: string;
 }) {
   if (score === null) {
     return (
@@ -441,6 +417,7 @@ export function CvssBadge({
       fontWeight="800"
       letterSpacing="tight"
       lineHeight="1"
+      title={title}
     >
       {score.toFixed(1)}
     </Box>

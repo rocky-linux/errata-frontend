@@ -33,6 +33,7 @@ import { getAdvisory } from "../api/client";
 import type { V2Advisory } from "../api/types";
 import {
   advisoryCvss,
+  cvssFallbackTitle,
   cvssScoreToSeverity,
   nvdDetailUrl,
   parseCvss3Metrics,
@@ -51,7 +52,6 @@ import {
 } from "./VulnerabilityDetails";
 import {
   CvssBadge,
-  CvssSourceNote,
   EpssMiniBar,
   ErrataMetricsStrip,
   ErrataTitleShield,
@@ -428,18 +428,15 @@ export const ShowErrata = () => {
                   {primary && (
                     <Text fontSize="xs" color={muted} mb={2}>
                       {primary.cvss.score === null
-                        ? "CVE (no CVSS v3 score from Red Hat or NVD)"
-                        : `${cveNames.length > 1 ? "Highest-scored CVE" : "CVE"} (${
-                            primary.cvss.source === "nvd"
-                              ? "NVD CVSS; Red Hat has no score for this advisory's CVEs"
-                              : "Red Hat CVSS"
-                          })`}
+                        ? "CVE (no CVSS v3 score)"
+                        : cveNames.length > 1
+                          ? "Highest-scored CVE"
+                          : "CVE"}
                       : {primary.cveId}
-                      {cveNames.length > 1
-                        ? ". The others are listed under Vulnerabilities"
+                      {primary.cvss.source === "advisory" && primary.cvss.score !== null
+                        ? " (Red Hat CVSS)"
                         : ""}
-                      . EPSS and exploit maturity are from NVD. The CVSS band is
-                      not the advisory severity
+                      . The CVSS band is not the advisory severity
                       {errata.type === "TYPE_SECURITY"
                         ? ` (${severityToText(errata.severity)})`
                         : ""}
@@ -532,10 +529,11 @@ export const ShowErrata = () => {
                                       >
                                         {cve.name}
                                       </Link>
-                                      <HStack spacing={2}>
-                                        <CvssSourceNote cvss={cvss} />
-                                        <CvssBadge score={score} severity={sev} />
-                                      </HStack>
+                                      <CvssBadge
+                                        score={score}
+                                        severity={sev}
+                                        title={cvssFallbackTitle(cvss)}
+                                      />
                                     </HStack>
                                     {nvd?.description && (
                                       <Text fontSize="xs" color={muted} mt={1} noOfLines={2}>
@@ -615,8 +613,11 @@ export const ShowErrata = () => {
                                   >
                                     {sev}
                                   </Text>
-                                  <CvssSourceNote cvss={cvss} />
-                                  <CvssBadge score={score} severity={sev} />
+                                  <CvssBadge
+                                    score={score}
+                                    severity={sev}
+                                    title={cvssFallbackTitle(cvss)}
+                                  />
                                 </HStack>
                               </HStack>
                               {(nvd?.description || storedText(cve.cwe)) && (
@@ -860,6 +861,7 @@ export const ShowErrata = () => {
                       {cveNames.length > 0 && (
                         <VulnerabilityDetails
                           cveNames={cveNames}
+                          advisoryCves={errata.cves}
                           items={nvdItems}
                           loading={nvdLoading}
                           failed={nvdFailed}

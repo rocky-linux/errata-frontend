@@ -192,40 +192,47 @@ export interface AdvisoryCvss {
   vector: string | null;
   /** "advisory": the advisory's stored (Red Hat) score; "nvd": NVD, used only as a fallback. */
   source: "advisory" | "nvd" | null;
-  /** NVD's v3 score when it differs from the advisory's; shown as a labelled secondary value. */
-  nvdScore: number | null;
 }
 
 /**
- * Red Hat's per-advisory CVSS is authoritative for the advisory; NVD is supplementary. Use the
- * advisory's stored score and vector, and NVD's only when the advisory has no score for the CVE.
- * The vector always comes from the same source as the score, so the metrics match the number.
+ * Red Hat's per-advisory CVSS is the score for the advisory. Use the advisory's stored score
+ * and vector, and NVD's only when the advisory has no score for the CVE. Only one score is
+ * ever returned: NVD's value is never shown beside Red Hat's. The vector always comes from the
+ * same source as the score, so the metrics match the number.
  */
 export function advisoryCvss(
   cve?: AdvisoryCveScore | null,
   nvd?: NvdCve | null
 ): AdvisoryCvss {
   const advisoryScore = parseScore(cve?.cvss3BaseScore);
-  const nvdScore = parseScore(nvd?.cvss_v3_score);
   if (advisoryScore !== null) {
     return {
       score: advisoryScore,
       vector: cvssVector(cve?.cvss3ScoringVector),
       source: "advisory",
-      nvdScore: nvdScore !== null && nvdScore !== advisoryScore ? nvdScore : null,
     };
   }
+  const nvdScore = parseScore(nvd?.cvss_v3_score);
   const nvdVector = cvssVector(nvd?.cvss_v3_vector);
   if (nvdScore !== null || nvdVector) {
-    return { score: nvdScore, vector: nvdVector, source: "nvd", nvdScore: null };
+    return { score: nvdScore, vector: nvdVector, source: "nvd" };
   }
   const advisoryVector = cvssVector(cve?.cvss3ScoringVector);
   return {
     score: null,
     vector: advisoryVector,
     source: advisoryVector ? "advisory" : null,
-    nvdScore: null,
   };
+}
+
+/**
+ * Hover text for a score that is NVD's fallback, else undefined. The fallback is not labelled
+ * visibly: the page shows one score per CVE, and Red Hat's is the default.
+ */
+export function cvssFallbackTitle(cvss?: AdvisoryCvss | null): string | undefined {
+  return cvss?.source === "nvd" && cvss.score !== null
+    ? "Score from NVD; Red Hat has none"
+    : undefined;
 }
 
 /** The CVE the advisory header describes, its CVSS v3 to show, and NVD's record for enrichment. */
@@ -240,9 +247,9 @@ export interface PrimaryAdvisoryCve<C> {
 /**
  * The CVE for the advisory header, chosen so NVD can never outrank Red Hat:
  * 1. the CVE with the highest advisory (Red Hat) score, if any CVE on the advisory has one;
- * 2. otherwise the CVE with the highest NVD v3 score (labelled NVD);
+ * 2. otherwise the CVE with the highest NVD v3 score (the fallback);
  * 3. otherwise no v3 score exists anywhere: the NVD record pickPrimaryNvd picks, so the header
- *    still shows NVD's EPSS, CVSS v4 and exploit data, with no v3 score.
+ *    still shows NVD's EPSS and exploit data, with no v3 score.
  * Ties keep the advisory's CVE order. Undefined when there is nothing to show.
  */
 export function pickPrimaryAdvisoryCve<C extends AdvisoryCveScore & { name: string }>(
