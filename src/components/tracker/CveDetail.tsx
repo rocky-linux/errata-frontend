@@ -41,7 +41,11 @@ import {
   parseCvss3Metrics,
   parseScore,
   storedText,
+  mitreCveUrl,
+  nvdDetailUrl,
+  redHatCveUrl,
 } from "../../lib/nvd";
+import { displaySeverity } from "../../lib/severity";
 import { copyText } from "../../lib/copyText";
 import { safeHttpUrl } from "../../lib/safeHttpUrl";
 import { COLOR_RESF_GREEN } from "../../styles";
@@ -303,9 +307,8 @@ export function CveDetailPage() {
   const exploitMaturity = maturitySource === "vector" && !vector ? null : storedMaturity;
   const epss = storedText(detail.epssScore) === null ? null : Number(detail.epssScore);
   const cvss = band(detail.cvssV3Score);
-  const patched = detail.contexts.filter((item) => item.status === "Patch available");
-  const vendor = patched.length ? detail.severity : null;
   const sources = detail.sources;
+  // Show the score the API returns; its source goes only in the info hint, not on the card.
   const cvssSource =
     score === null
       ? null
@@ -343,15 +346,6 @@ export function CveDetailPage() {
           <HStack mt={3} spacing={3} align="center">
             <ErrataTitleShield />
             <Heading size="lg">{detail.cve}</Heading>
-            <Badge colorScheme={severityScheme(vendor)} fontSize="0.8rem" px={2}>
-              {vendor || "Unknown"}
-            </Badge>
-            <HStack spacing={1}>
-              <Text fontSize="sm" color={muted}>
-                (vendor severity)
-              </Text>
-              <MetricInfoHint id="vendor_severity" />
-            </HStack>
           </HStack>
           <Text mt={3} noOfLines={showDescription ? undefined : 3} maxW="46rem">
             {description}
@@ -395,13 +389,10 @@ export function CveDetailPage() {
               </Text>
               {cvss && (
                 <Badge colorScheme={severityScheme(cvss)} fontSize="0.7rem">
-                  {cvss}
+                  {displaySeverity(cvss)}
                 </Badge>
               )}
             </HStack>
-            <Text fontSize="xs" color={muted}>
-              ({cvssSource || "not recorded"})
-            </Text>
           </MetricCard>
           <MetricCard
             title="EPSS"
@@ -496,10 +487,18 @@ export function CveDetailPage() {
             <ChartIcon />
             <Heading size="sm">Technical details</Heading>
           </HStack>
-          <HStack justify="space-between" mb={1}>
+          <HStack spacing={1} mb={1}>
             <Text fontSize="sm" color={muted}>
               {vectorLabel}
             </Text>
+            <MetricInfoHint
+              id="cvss_v3"
+              note={
+                vector && cvssSource
+                  ? `On this page the vector is from ${cvssSource}, the same source as the score.`
+                  : "No CVSS v3 vector is stored for this CVE."
+              }
+            />
           </HStack>
           <HStack borderWidth="1px" borderColor={borderColor} borderRadius="md" px={2} py={1} bg={insetBg} align="center">
             <Text flex="1" fontFamily="mono" fontSize="xs" lineHeight="1.6">
@@ -538,10 +537,10 @@ export function CveDetailPage() {
                   note={
                     !cwe
                       ? "No CWE is stored for this CVE."
-                      : sources?.cwe === "nvd"
-                        ? "On this page the id is from NVD."
-                        : sources?.cwe === "advisory"
-                          ? "On this page the id is from the Rocky advisory. NVD did not record one."
+                      : sources?.cwe === "advisory"
+                        ? "On this page the id is Red Hat's, from the Rocky advisory data."
+                        : sources?.cwe === "nvd"
+                          ? "On this page the id is from NVD. The Red Hat advisory data has none."
                           : "No CWE is stored for this CVE."
                   }
                 />
@@ -582,16 +581,7 @@ export function CveDetailPage() {
                   }
                 />
               </HStack>
-              <Text fontWeight="600">
-                {exploitMaturity || "unavailable"}
-                {!exploitMaturity
-                  ? ""
-                  : maturitySource === "nvd"
-                    ? " (NVD)"
-                    : maturitySource === "vector"
-                      ? " (vector)"
-                      : ""}
-              </Text>
+              <Text fontWeight="600">{exploitMaturity || "unavailable"}</Text>
             </Box>
             <Box>
               <HStack spacing={1} mb={1}>
@@ -638,9 +628,19 @@ function referenceItems(detail: CveDetail): Array<{ href: string; label: string;
     items.push({ href: `/${name}`, label: `${name} — Rocky Linux security advisory`, external: false });
     seen.add(name);
   }
-  const nvd = `https://nvd.nist.gov/vuln/detail/${detail.cve}`;
-  items.push({ href: nvd, label: `NVD — ${detail.cve}`, external: true });
-  seen.add(nvd);
+  // The record pages every CVE has, Red Hat's first: the API's URLs when it sends them.
+  const records: Array<[string | null | undefined, string, string]> = [
+    [detail.redHatUrl, redHatCveUrl(detail.cve), "Red Hat"],
+    [detail.mitreUrl, mitreCveUrl(detail.cve), "MITRE"],
+    [detail.nvdUrl, nvdDetailUrl(detail.cve), "NVD"],
+  ];
+  for (const [fromApi, built, source] of records) {
+    const href = safeHttpUrl(fromApi) ?? built;
+    items.push({ href, label: `${source} — ${detail.cve}`, external: true });
+    // Either form may also be in the reference list; Red Hat's page answers to either case.
+    seen.add(href.toLowerCase());
+    seen.add(built.toLowerCase());
+  }
   // An API document, not an SPA route: it must not go through the router.
   const vex =
     safeHttpUrl(detail.vexUrl, window.location.origin) ??
@@ -648,8 +648,8 @@ function referenceItems(detail: CveDetail): Array<{ href: string; label: string;
   items.push({ href: vex, label: "CSAF VEX", external: true });
   for (const url of detail.references) {
     const href = safeHttpUrl(url);
-    if (!href || seen.has(href)) continue;
-    seen.add(href);
+    if (!href || seen.has(href.toLowerCase())) continue;
+    seen.add(href.toLowerCase());
     items.push({ href, label: referenceLabel(href), external: true });
   }
   return items;

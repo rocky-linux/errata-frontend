@@ -7,6 +7,7 @@ import {
   Badge,
   Box,
   Breadcrumb,
+  Button,
   BreadcrumbItem,
   BreadcrumbLink,
   Code,
@@ -32,31 +33,18 @@ import { useParams, Link as RouterLink } from "react-router-dom";
 import { getAdvisory } from "../api/client";
 import type { V2Advisory } from "../api/types";
 import {
-  advisoryCvss,
+  cvssFallbackTitle,
   cvssScoreToSeverity,
-  nvdDetailUrl,
-  parseCvss3Metrics,
-  nvdExploitMaturity,
   pickPrimaryAdvisoryCve,
   severityColor,
-  storedText,
 } from "../lib/nvd";
 import { safeHttpUrl } from "../lib/safeHttpUrl";
 import { reqap } from "../lib/reqap";
+import { cvePath } from "../lib/routes";
 import { COLOR_RESF_GREEN } from "../styles";
 import { severityToText, typeToText } from "./enumToText";
-import {
-  VulnerabilityDetails,
-  useNvdCves,
-} from "./VulnerabilityDetails";
-import {
-  CvssBadge,
-  CvssSourceNote,
-  EpssMiniBar,
-  ErrataMetricsStrip,
-  ErrataTitleShield,
-  ExploitMaturityBadge,
-} from "./VulnBadges";
+import { AdvisoryCveTable, useNvdCves } from "./VulnerabilityDetails";
+import { ErrataMetricsStrip, ErrataTitleShield } from "./VulnBadges";
 
 function formatDate(raw?: string | null): string {
   if (!raw) return "—";
@@ -145,13 +133,27 @@ function referenceLabel(ticket: string, sourceLink: string, sourceBy: string): s
   return [sourceBy, ticket].filter(Boolean).join(" ");
 }
 
+const CVE_ID_RE = /^CVE-\d{4}-\d{4,}$/i;
+
+/**
+ * The URL when it is on a Red Hat host, else undefined. Fix tickets come from Red Hat
+ * (Bugzilla, Jira); the advisory page links out to Red Hat only, and CVE records are
+ * reached through the app's own CVE pages, so any other host is shown as text.
+ */
+function redHatUrl(value?: string | null): string | undefined {
+  const url = safeHttpUrl(value);
+  if (!url) return undefined;
+  const host = new URL(url).hostname.toLowerCase();
+  return host === "redhat.com" || host.endsWith(".redhat.com") ? url : undefined;
+}
+
 /**
  * Only true is a recorded signal. distro-tools' V2 API sends rebootSuggested: false for every
  * advisory (kernel ones included) and omits restartSuggested, and Apollo defaults both to
  * false, so false means "not indicated", not "no reboot needed".
  */
 function suggested(value?: boolean): string {
-  return value ? "Yes" : "Not indicated by the advisory";
+  return value ? "Yes" : "Not indicated";
 }
 
 /** Badge colour for the advisory's own severity rating. */
@@ -258,7 +260,7 @@ export const ShowErrata = () => {
     failed: nvdFailed,
   } = useNvdCves(cveNames);
 
-  const kevListed = nvdItems.some((i) => i.kev_listed);
+  const kevCount = nvdItems.filter((i) => i.kev_listed).length;
   const pkgName = errata ? primaryPackageName(errata) : null;
   const arches = errata ? collectArches(errata) : [];
   const pkgCount = errata ? packageCount(errata) : 0;
@@ -267,10 +269,6 @@ export const ShowErrata = () => {
   const fixCount = errata?.fixes?.length ?? 0;
   const hasReferences = refCount > 0 || fixCount > 0 || Boolean(errata?.source);
   const referenceTotal = refCount + fixCount + (errata?.source ? 1 : 0);
-  const showTechnical =
-    cveNames.length > 0 ||
-    Boolean(errata?.rebootSuggested) ||
-    Boolean(errata?.restartSuggested);
 
   const earliestCvePublished = useMemo(() => {
     const dates = nvdItems
@@ -428,18 +426,15 @@ export const ShowErrata = () => {
                   {primary && (
                     <Text fontSize="xs" color={muted} mb={2}>
                       {primary.cvss.score === null
-                        ? "CVE (no CVSS v3 score from Red Hat or NVD)"
-                        : `${cveNames.length > 1 ? "Highest-scored CVE" : "CVE"} (${
-                            primary.cvss.source === "nvd"
-                              ? "NVD CVSS; Red Hat has no score for this advisory's CVEs"
-                              : "Red Hat CVSS"
-                          })`}
+                        ? "CVE (no CVSS v3 score)"
+                        : cveNames.length > 1
+                          ? "Highest-scored CVE"
+                          : "CVE"}
                       : {primary.cveId}
-                      {cveNames.length > 1
-                        ? ". The others are listed under Vulnerabilities"
+                      {primary.cvss.source === "advisory" && primary.cvss.score !== null
+                        ? " (Red Hat CVSS)"
                         : ""}
-                      . EPSS and exploit maturity are from NVD. The CVSS band is
-                      not the advisory severity
+                      . The CVSS band is not the advisory severity
                       {errata.type === "TYPE_SECURITY"
                         ? ` (${severityToText(errata.severity)})`
                         : ""}
@@ -465,7 +460,6 @@ export const ShowErrata = () => {
                 {cveCount > 0 && <Tab>Vulnerabilities ({cveCount})</Tab>}
                 <Tab>Packages & Fixes{pkgCount > 0 ? ` (${pkgCount})` : ""}</Tab>
                 {hasReferences && <Tab>References ({referenceTotal})</Tab>}
-                {showTechnical && <Tab>Technical Details</Tab>}
               </TabList>
 
               <Box
@@ -508,44 +502,53 @@ export const ShowErrata = () => {
                             p={4}
                             bg={sideBg}
                           >
-                            <Heading as="h3" size="sm" mb={3}>
-                              CVE Summary
+                            <Heading as="h3" size="sm" mb={2}>
+                              Vulnerabilities
                             </Heading>
-                            <VStack align="stretch" spacing={3}>
-                              {errata.cves?.map((cve, idx) => {
-                                const nvd = nvdById.get(cve.name.toUpperCase());
-                                const cvss = advisoryCvss(cve, nvd);
-                                const score = cvss.score;
-                                const sev = cvssScoreToSeverity(score);
-                                return (
-                                  <Box key={idx}>
-                                    <HStack justify="space-between" spacing={2}>
-                                      <Link
-                                        href={safeHttpUrl(
-                                          cve.sourceLink ||
-                                            nvdDetailUrl(cve.name)
-                                        )}
-                                        isExternal
-                                        color={linkBlue}
-                                        fontSize="sm"
-                                        fontWeight="semibold"
-                                      >
-                                        {cve.name}
-                                      </Link>
-                                      <HStack spacing={2}>
-                                        <CvssSourceNote cvss={cvss} />
-                                        <CvssBadge score={score} severity={sev} />
-                                      </HStack>
-                                    </HStack>
-                                    {nvd?.description && (
-                                      <Text fontSize="xs" color={muted} mt={1} noOfLines={2}>
-                                        {nvd.description}
-                                      </Text>
+                            <Text fontSize="sm">
+                              {cveCount} CVE{cveCount === 1 ? "" : "s"}
+                              {primary && primary.cvss.score !== null && (
+                                <>
+                                  {" · "}
+                                  {cveCount > 1 ? "highest " : ""}
+                                  {primary.cvss.source === "advisory" ? "Red Hat " : ""}
+                                  CVSS{" "}
+                                  <Text
+                                    as="span"
+                                    fontWeight="bold"
+                                    color={severityColor(
+                                      cvssScoreToSeverity(primary.cvss.score)
                                     )}
-                                  </Box>
-                                );
-                              })}
-                            </VStack>
+                                    title={cvssFallbackTitle(primary.cvss)}
+                                  >
+                                    {primary.cvss.score.toFixed(1)}
+                                  </Text>{" "}
+                                  (
+                                  <Link
+                                    as={RouterLink}
+                                    to={cvePath(primary.cveId)}
+                                    color={linkBlue}
+                                  >
+                                    {primary.cveId}
+                                  </Link>
+                                  )
+                                </>
+                              )}
+                            </Text>
+                            {kevCount > 0 && (
+                              <Text fontSize="sm" color="orange.400" mt={1}>
+                                {kevCount} in CISA&apos;s KEV catalog
+                              </Text>
+                            )}
+                            <Button
+                              size="sm"
+                              mt={3}
+                              colorScheme="blue"
+                              variant="outline"
+                              onClick={() => setTabIndex(1)}
+                            >
+                              View all vulnerabilities
+                            </Button>
                           </Box>
                         )}
                         <Box
@@ -581,63 +584,12 @@ export const ShowErrata = () => {
                       <Heading as="h2" size="md" mb={4}>
                         Vulnerabilities ({cveCount})
                       </Heading>
-                      <VStack align="stretch" spacing={4}>
-                        {errata.cves?.map((cve, idx) => {
-                          const nvd = nvdById.get(cve.name.toUpperCase());
-                          const cvss = advisoryCvss(cve, nvd);
-                          const score = cvss.score;
-                          const sev = cvssScoreToSeverity(score);
-                          const metrics = parseCvss3Metrics(cvss.vector);
-                          return (
-                            <Box
-                              key={idx}
-                              borderWidth="1px"
-                              borderColor={borderColor}
-                              borderRadius="md"
-                              p={4}
-                            >
-                              <HStack justify="space-between" mb={2} flexWrap="wrap" gap={2}>
-                                <Link
-                                  href={safeHttpUrl(
-                                    cve.sourceLink || nvdDetailUrl(cve.name)
-                                  )}
-                                  isExternal
-                                  color={linkBlue}
-                                  fontWeight="bold"
-                                >
-                                  {cve.name}
-                                </Link>
-                                <HStack>
-                                  <Text
-                                    fontSize="sm"
-                                    fontWeight="bold"
-                                    color={severityColor(sev)}
-                                  >
-                                    {sev}
-                                  </Text>
-                                  <CvssSourceNote cvss={cvss} />
-                                  <CvssBadge score={score} severity={sev} />
-                                </HStack>
-                              </HStack>
-                              {(nvd?.description || storedText(cve.cwe)) && (
-                                <Text fontSize="sm" color={muted} mb={2}>
-                                  {nvd?.description || `CWE: ${storedText(cve.cwe)}`}
-                                </Text>
-                              )}
-                              <HStack spacing={4} flexWrap="wrap" fontSize="xs" color={muted}>
-                                <Text>AV: {metrics["Attack Vector"] || "—"}</Text>
-                                <Text>AC: {metrics["Attack Complexity"] || "—"}</Text>
-                                <Text>PR: {metrics["Privileges Required"] || "—"}</Text>
-                                <Text>UI: {metrics["User Interaction"] || "—"}</Text>
-                                <Box minW="100px">
-                                  <EpssMiniBar score={nvd?.epss_score} />
-                                </Box>
-                                <ExploitMaturityBadge label={nvdExploitMaturity(nvd)} />
-                              </HStack>
-                            </Box>
-                          );
-                        })}
-                      </VStack>
+                      <AdvisoryCveTable
+                        advisoryCves={errata.cves ?? []}
+                        items={nvdItems}
+                        loading={nvdLoading}
+                        failed={nvdFailed}
+                      />
                     </TabPanel>
                   )}
 
@@ -716,39 +668,6 @@ export const ShowErrata = () => {
                                   ? repos.join(", ")
                                   : "Repository not recorded for these packages."}
                               </Text>
-                              {(errata.cves?.length ?? 0) > 0 && (
-                                <>
-                                  <Text fontSize="xs" color={muted} textTransform="uppercase">
-                                    Associated CVEs
-                                  </Text>
-                                  <UnorderedList pl={4} mb={3} spacing={1}>
-                                    {errata.cves?.map((cve) => (
-                                      <ListItem key={cve.name} fontSize="sm">
-                                        <Link
-                                          as={RouterLink}
-                                          to={`/cves/${encodeURIComponent(cve.name)}`}
-                                          color={linkBlue}
-                                        >
-                                          {cve.name}
-                                        </Link>
-                                        {cve.sourceLink ? (
-                                          <>
-                                            {" "}
-                                            <Link
-                                              href={safeHttpUrl(cve.sourceLink)}
-                                              isExternal
-                                              color={linkBlue}
-                                              fontSize="xs"
-                                            >
-                                              (upstream)
-                                            </Link>
-                                          </>
-                                        ) : null}
-                                      </ListItem>
-                                    ))}
-                                  </UnorderedList>
-                                </>
-                              )}
                               <Text fontSize="xs" color={muted} textTransform="uppercase">
                                 Remediation
                               </Text>
@@ -815,9 +734,9 @@ export const ShowErrata = () => {
                             <UnorderedList pl={4} spacing={1}>
                               {errata.fixes?.map((fix, idx) => (
                                 <ListItem key={`${fix.ticket}-${idx}`}>
-                                  {fix.sourceLink ? (
+                                  {redHatUrl(fix.sourceLink) ? (
                                     <Link
-                                      href={safeHttpUrl(fix.sourceLink)}
+                                      href={redHatUrl(fix.sourceLink)}
                                       isExternal
                                       color={linkBlue}
                                     >
@@ -843,7 +762,19 @@ export const ShowErrata = () => {
                             </Text>
                             <UnorderedList pl={4} spacing={1}>
                               {errata.references?.map((x, idx) => (
-                                <ListItem key={idx}>{x}</ListItem>
+                                <ListItem key={idx}>
+                                  {CVE_ID_RE.test(x.trim()) ? (
+                                    <Link
+                                      as={RouterLink}
+                                      to={cvePath(x.trim())}
+                                      color={linkBlue}
+                                    >
+                                      {x.trim()}
+                                    </Link>
+                                  ) : (
+                                    x
+                                  )}
+                                </ListItem>
                               ))}
                             </UnorderedList>
                           </Box>
@@ -852,39 +783,6 @@ export const ShowErrata = () => {
                     </TabPanel>
                   )}
 
-                  {showTechnical && (
-                    <TabPanel px={{ base: 2, md: 4 }}>
-                      <Heading as="h2" size="md" mb={4}>
-                        Technical Details
-                      </Heading>
-                      {cveNames.length > 0 && (
-                        <VulnerabilityDetails
-                          cveNames={cveNames}
-                          items={nvdItems}
-                          loading={nvdLoading}
-                          failed={nvdFailed}
-                        />
-                      )}
-                      <VStack align="stretch" spacing={2} mt={4} fontSize="sm">
-                        <Text>
-                          Reboot suggested: {suggested(errata.rebootSuggested)}
-                        </Text>
-                        <Text>
-                          Restart suggested: {suggested(errata.restartSuggested)}
-                        </Text>
-                        {cveNames.length > 0 && (
-                          <Text>
-                            CISA KEV:{" "}
-                            {nvdLoading
-                              ? "…"
-                              : kevListed
-                                ? "listed"
-                                : "not listed"}
-                          </Text>
-                        )}
-                      </VStack>
-                    </TabPanel>
-                  )}
                 </TabPanels>
 
                 {/* Sidebar */}
@@ -941,6 +839,12 @@ export const ShowErrata = () => {
                           <Text fontSize="xs">{arches.join(", ")}</Text>
                         </SideRow>
                       )}
+                      <SideRow label="Reboot suggested">
+                        {suggested(errata.rebootSuggested)}
+                      </SideRow>
+                      <SideRow label="Restart suggested">
+                        {suggested(errata.restartSuggested)}
+                      </SideRow>
                       {errata.source && (
                         <SideRow label="Upstream advisory">
                           <Link

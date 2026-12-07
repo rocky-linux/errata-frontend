@@ -1,19 +1,20 @@
-import { Box, HStack, Text, Tooltip, useColorModeValue } from "@chakra-ui/react";
+import { Box, HStack, Text, useColorModeValue } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 
 import {
+  cvssFallbackTitle,
   cvssScoreToSeverity,
   cvssV3Label,
   exploitMaturityRank,
   nvdExploitMaturity,
   parseCvss3Metrics,
-  parseScore,
   severityColor,
   severityGaugePercent,
   type AdvisoryCvss,
   type CvssSeverityLabel,
   type NvdCve,
 } from "../lib/nvd";
+import { displaySeverity } from "../lib/severity";
 import { MetricLabelWithInfo } from "./MetricInfoHint";
 
 const SEV_BG: Record<CvssSeverityLabel, string> = {
@@ -97,12 +98,12 @@ function ShieldMini() {
 export function CvssScoreCard({
   label,
   score,
-  secondary,
+  title,
 }: {
   label: string;
   score: number | null;
-  /** A small labelled second value, such as NVD's differing score. */
-  secondary?: ReactNode;
+  /** Hover text, such as the note that the score is NVD's fallback. */
+  title?: string;
 }) {
   const border = useColorModeValue("gray.200", "gray.600");
   const bg = useColorModeValue("gray.50", "gray.900");
@@ -120,6 +121,7 @@ export function CvssScoreCard({
       py={2.5}
       minW="120px"
       flex="1"
+      title={title}
     >
       <Text fontSize="2xs" textTransform="uppercase" color={muted} mb={1}>
         {label}
@@ -135,9 +137,8 @@ export function CvssScoreCard({
               {score.toFixed(1)}
             </Text>
             <Text fontSize="xs" fontWeight="bold" color={severityColor(sev)}>
-              {sev}
+              {displaySeverity(sev).toUpperCase()}
             </Text>
-            {secondary}
           </HStack>
           <Box
             mt={2}
@@ -296,42 +297,11 @@ export function ExploitMaturityChip({ label }: { label?: string | null }) {
   );
 }
 
-/** Who a CVSS score on an advisory page comes from: the advisory's stored score is Red Hat's. */
-export function cvssSourceLabel(source: AdvisoryCvss["source"]): string | null {
-  return source === "advisory" ? "Red Hat" : source === "nvd" ? "NVD" : null;
-}
-
-/**
- * Small text beside an advisory CVE's CVSS badge: "NVD 9.8" when NVD scores the CVE differently
- * from the advisory (Red Hat), or "NVD" when the shown score is NVD's because the advisory has none.
- */
-export function CvssSourceNote({ cvss }: { cvss: AdvisoryCvss }) {
-  const muted = useColorModeValue("gray.500", "gray.400");
-  if (cvss.source === "nvd" && cvss.score !== null) {
-    return (
-      <Tooltip label="The advisory has no CVSS score for this CVE; this is NVD's score.">
-        <Text as="span" fontSize="xs" color={muted} whiteSpace="nowrap">
-          NVD
-        </Text>
-      </Tooltip>
-    );
-  }
-  if (cvss.source === "advisory" && cvss.nvdScore !== null) {
-    return (
-      <Tooltip label="NVD's CVSS v3 score. The advisory uses Red Hat's score.">
-        <Text as="span" fontSize="xs" color={muted} whiteSpace="nowrap">
-          NVD {cvss.nvdScore.toFixed(1)}
-        </Text>
-      </Tooltip>
-    );
-  }
-  return null;
-}
-
 /**
  * Full hero metrics strip matching the errata mockup. The CVSS v3 score, vector and band come
- * from ``cvss`` (the advisory's Red Hat score, else NVD's); ``primary`` is the CVE's NVD record,
- * which supplies the enrichment: CVSS v4, EPSS and exploit maturity.
+ * from ``cvss`` (the advisory's Red Hat score, else NVD's as a silent fallback); ``primary`` is
+ * the CVE's NVD record, which supplies enrichment only: EPSS and exploit maturity. NVD's own
+ * scores (v3 or v4) are not shown beside Red Hat's.
  */
 export function ErrataMetricsStrip({
   primary,
@@ -345,30 +315,34 @@ export function ErrataMetricsStrip({
   const muted = useColorModeValue("gray.500", "gray.400");
   const v3 = cvss?.score ?? null;
   const v3Vector = cvss?.vector ?? null;
-  const v3Source = cvssSourceLabel(cvss?.source ?? null);
-  const v4 = parseScore(primary?.cvss_v4_score);
+  // Red Hat's score is named; NVD's fallback is not, beyond a hover note.
+  const v3Label = `${cvss?.source === "advisory" ? "Red Hat " : ""}${cvssV3Label(v3Vector)}`;
+  const fallbackTitle = cvssFallbackTitle(cvss);
   const metrics = parseCvss3Metrics(v3Vector);
   const sev = cvssScoreToSeverity(v3);
-  const showV4 = v4 !== null;
 
   return (
     <HStack spacing={3} align="stretch" flexWrap="wrap">
-      <CvssScoreCard
-        label={`${v3Source ? `${v3Source} ` : ""}${cvssV3Label(v3Vector)} Base Score`}
-        score={v3}
-        secondary={cvss && <CvssSourceNote cvss={cvss} />}
-      />
-      {showV4 && <CvssScoreCard label="NVD CVSS v4.0 Base Score" score={v4} />}
-      <Box borderWidth="1px" borderColor={border} borderRadius="md" bg={bg} px={3} py={2.5} minW="120px">
+      <CvssScoreCard label={`${v3Label} Base Score`} score={v3} title={fallbackTitle} />
+      <Box
+        borderWidth="1px"
+        borderColor={border}
+        borderRadius="md"
+        bg={bg}
+        px={3}
+        py={2.5}
+        minW="120px"
+        title={fallbackTitle}
+      >
         <Text fontSize="2xs" textTransform="uppercase" color={muted} mb={1}>
           CVSS band
         </Text>
         <Text fontSize="lg" fontWeight="800" color={severityColor(sev)}>
-          {sev === "NONE" ? "—" : sev}
+          {sev === "NONE" ? "—" : displaySeverity(sev).toUpperCase()}
         </Text>
         {v3 !== null && (
           <Text fontSize="2xs" color="gray.500">
-            ({v3Source ? `${v3Source} ` : ""}{cvssV3Label(v3Vector)})
+            ({v3Label})
           </Text>
         )}
       </Box>
@@ -414,9 +388,12 @@ export function ErrataTitleShield() {
 export function CvssBadge({
   score,
   severity,
+  title,
 }: {
   score: number | null;
   severity: CvssSeverityLabel;
+  /** Hover text, such as the note that the score is NVD's fallback. */
+  title?: string;
 }) {
   if (score === null) {
     return (
@@ -441,196 +418,9 @@ export function CvssBadge({
       fontWeight="800"
       letterSpacing="tight"
       lineHeight="1"
+      title={title}
     >
       {score.toFixed(1)}
     </Box>
-  );
-}
-
-/** AWP-style severity pill with warning / down / check icons. */
-export function SeverityPill({ severity }: { severity: CvssSeverityLabel }) {
-  if (severity === "NONE") {
-    return (
-      <Text fontSize="sm" color="gray.500">
-        —
-      </Text>
-    );
-  }
-
-  const label = severity === "MEDIUM" ? "moderate" : severity.toLowerCase();
-
-  let icon: ReactNode;
-  if (severity === "CRITICAL" || severity === "HIGH") {
-    icon = (
-      <Text as="span" color="#ef4444" fontSize="lg" fontWeight="bold" lineHeight="1">
-        ⚠
-      </Text>
-    );
-  } else if (severity === "MEDIUM") {
-    icon = (
-      <Box
-        display="inline-flex"
-        alignItems="center"
-        justifyContent="center"
-        w="22px"
-        h="22px"
-        bg="#ca8a04"
-        color="white"
-        fontSize="sm"
-        fontWeight="bold"
-        borderRadius="sm"
-      >
-        ↓
-      </Box>
-    );
-  } else {
-    icon = (
-      <Box
-        display="inline-flex"
-        alignItems="center"
-        justifyContent="center"
-        w="22px"
-        h="22px"
-        bg="#16a34a"
-        color="white"
-        fontSize="sm"
-        fontWeight="bold"
-        borderRadius="full"
-      >
-        ✓
-      </Box>
-    );
-  }
-
-  return (
-    <HStack
-      spacing={2}
-      px={2}
-      py={1}
-      borderRadius="md"
-      bg={SEV_BG[severity]}
-      color="white"
-      w="fit-content"
-      minW="92px"
-      justify="center"
-    >
-      {icon}
-      <Text fontSize="sm" fontWeight="bold" textTransform="capitalize">
-        {label}
-      </Text>
-    </HStack>
-  );
-}
-
-/** Attack-vector badge matching AWP `attack_vector_badge`. */
-export function AttackVectorBadge({ vector }: { vector?: string | null }) {
-  const bg = useColorModeValue("blackAlpha.100", "whiteAlpha.100");
-  const metrics = parseCvss3Metrics(vector);
-  const av = metrics["Attack Vector"];
-  if (!av || av === "—") return null;
-
-  const icon =
-    av === "Network" ? "◉" : av === "Adjacent" ? "⊕" : av === "Local" || av === "Physical" ? "⊙" : "•";
-
-  const color =
-    av === "Network"
-      ? "#ef4444"
-      : av === "Adjacent"
-        ? "#fb923c"
-        : av === "Local"
-          ? "#facc15"
-          : av === "Physical"
-            ? "#38bdf8"
-            : "gray.400";
-
-  return (
-    <HStack
-      spacing={1.5}
-      px={2}
-      py={1}
-      borderRadius="md"
-      bg={bg}
-      w="fit-content"
-      borderWidth="1px"
-      borderColor="whiteAlpha.200"
-    >
-      <Text as="span" color={color} fontSize="sm" lineHeight="1">
-        {icon}
-      </Text>
-      <Text fontSize="sm" fontWeight="semibold">
-        {av}
-      </Text>
-    </HStack>
-  );
-}
-
-/** Exploit maturity label + dots (legacy compact). */
-export function ExploitMaturityBadge({ label }: { label?: string | null }) {
-  const rank = exploitMaturityRank(label);
-  const filled = useColorModeValue("orange.400", "orange.400");
-  const empty = useColorModeValue("gray.300", "gray.600");
-  const bg = useColorModeValue("blackAlpha.100", "whiteAlpha.100");
-
-  if (!label) {
-    return (
-      <Text fontSize="sm" color="gray.500">
-        —
-      </Text>
-    );
-  }
-
-  return (
-    <Box>
-      <HStack
-        spacing={2}
-        px={2}
-        py={1}
-        borderRadius="md"
-        bg={bg}
-        w="fit-content"
-        borderWidth="1px"
-        borderColor="whiteAlpha.200"
-        mb={1.5}
-      >
-        <Text fontSize="sm" fontWeight="semibold">
-          {label}
-        </Text>
-      </HStack>
-      <HStack spacing={1}>
-        {[1, 2, 3, 4].map((i) => (
-          <Box
-            key={i}
-            w="8px"
-            h="8px"
-            borderRadius="full"
-            bg={i <= Math.min(rank, 4) ? filled : empty}
-          />
-        ))}
-      </HStack>
-    </Box>
-  );
-}
-
-export function EpssMiniBar({ score }: { score?: string | null }) {
-  const n = score != null && score !== "" ? Number(score) : null;
-  if (n === null || !Number.isFinite(n)) {
-    return (
-      <Text fontSize="xs" color="gray.500">
-        —
-      </Text>
-    );
-  }
-  const pct = Math.min(100, Math.max(0, n * 100));
-  return (
-    <Tooltip label={`${pct.toFixed(2)}%`}>
-      <HStack spacing={2} minW="80px">
-        <Box flex="1" h="6px" borderRadius="full" bg="whiteAlpha.200" overflow="hidden">
-          <Box h="100%" w={`${Math.max(pct, 2)}%`} bg="blue.400" />
-        </Box>
-        <Text fontSize="xs" fontWeight="semibold" minW="42px">
-          {pct.toFixed(1)}%
-        </Text>
-      </HStack>
-    </Tooltip>
   );
 }

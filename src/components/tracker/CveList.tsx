@@ -50,6 +50,7 @@ import {
   type CveRow,
 } from "../../api/tracker";
 import { cvssScoreToSeverity, parseScore } from "../../lib/nvd";
+import { displaySeverity } from "../../lib/severity";
 import { COLOR_RESF_GREEN } from "../../styles";
 import { fixStatusLabel, notAffectedEvidence, severityColor } from "./Filters";
 import { useDebouncedQuery, useTrackerParams } from "./params";
@@ -286,11 +287,13 @@ function RecordRows({ rows }: { rows: CveRow[] }) {
               </Link>
             </Td>
             <Td>
-              <Text color={`${severityColor(vendorSeverity(row))}.500`}>{vendorSeverity(row)}</Text>
+              <Text color={`${severityColor(vendorSeverity(row))}.500`}>
+                {displaySeverity(vendorSeverity(row))}
+              </Text>
             </Td>
             <Td>
               <Text color={`${severityColor(cvssSeverity(row))}.500`}>
-                {cvssSeverity(row)}
+                {displaySeverity(cvssSeverity(row))}
                 {parseScore(row.cvssV3Score) !== null
                   ? ` ${parseScore(row.cvssV3Score)!.toFixed(1)}`
                   : ""}
@@ -324,7 +327,7 @@ function ScoreCell({ score, band }: { score: string | null | undefined; band: st
     <HStack spacing={2}>
       <Text fontWeight="700">{value.toFixed(1)}</Text>
       <Badge colorScheme={severityColor(band)} variant="subtle">
-        {band}
+        {displaySeverity(band)}
       </Badge>
     </HStack>
   );
@@ -428,7 +431,7 @@ function GroupRows({ rows }: { rows: CveGroup[] }) {
                   }
                 >
                   <Text tabIndex={0} fontWeight="700" color={vendor === "—" ? muted : `${severityColor(vendor)}.400`}>
-                    {vendor}
+                    {displaySeverity(vendor)}
                   </Text>
                 </Hint>
               </Td>
@@ -851,7 +854,7 @@ export function CveList() {
             <option value="">All severities</option>
             {SEVERITIES.map((severity) => (
               <option key={severity} value={severity}>
-                {severity}
+                {displaySeverity(severity)}
               </option>
             ))}
           </Select>
@@ -941,7 +944,7 @@ export function CveList() {
                   <SortHeader
                     label="CVSS v3"
                     column="cvss"
-                    tooltip="Highest CVSS v3 score stored on NVD or, if NVD has none, on a Rocky advisory. It can differ from the vendor severity."
+                    tooltip="Highest CVSS v3 score stored for this CVE. It can differ from the vendor severity."
                   />
                   <SortHeader label="Affected releases" column="product" />
                   <SortHeader label="Remediation status" column="status" />
@@ -952,7 +955,7 @@ export function CveList() {
                   <SortHeader label="CVE" column="cve" />
                   <SortHeader label="Vendor severity" column="severity" />
                   <Th>
-                    <Hint label="Band for the CVSS v3 score stored on NVD or, if NVD has none, on the Rocky advisory. It can differ from the vendor severity.">
+                    <Hint label="Band for the CVSS v3 score stored for this CVE. It can differ from the vendor severity.">
                       CVSS
                     </Hint>
                   </Th>
