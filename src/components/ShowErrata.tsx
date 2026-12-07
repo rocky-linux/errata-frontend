@@ -427,11 +427,14 @@ export const ShowErrata = () => {
                 <Box mt={4} pt={4} borderTopWidth="1px" borderColor={borderColor}>
                   {primary && (
                     <Text fontSize="xs" color={muted} mb={2}>
-                      {cveNames.length > 1 ? "Highest-scored CVE" : "CVE"} (
-                      {primary.cvss.source === "nvd"
-                        ? "NVD CVSS; the advisory has no score for it"
-                        : "Red Hat CVSS"}
-                      ): {primary.cve.name}
+                      {primary.cvss.score === null
+                        ? "CVE (no CVSS v3 score from Red Hat or NVD)"
+                        : `${cveNames.length > 1 ? "Highest-scored CVE" : "CVE"} (${
+                            primary.cvss.source === "nvd"
+                              ? "NVD CVSS; Red Hat has no score for this advisory's CVEs"
+                              : "Red Hat CVSS"
+                          })`}
+                      : {primary.cveId}
                       {cveNames.length > 1
                         ? ". The others are listed under Vulnerabilities"
                         : ""}

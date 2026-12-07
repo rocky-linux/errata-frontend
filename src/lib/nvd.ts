@@ -228,22 +228,51 @@ export function advisoryCvss(
   };
 }
 
+/** The CVE the advisory header describes, its CVSS v3 to show, and NVD's record for enrichment. */
+export interface PrimaryAdvisoryCve<C> {
+  cveId: string;
+  /** The advisory's CVE row; undefined only when the header falls back to an NVD record alone. */
+  cve?: C;
+  cvss: AdvisoryCvss;
+  nvd?: NvdCve;
+}
+
 /**
- * The advisory CVE with the highest score from advisoryCvss (Red Hat's, else NVD's), for the
- * advisory header. Ties keep the advisory's CVE order; undefined when nothing is scored.
+ * The CVE for the advisory header, chosen so NVD can never outrank Red Hat:
+ * 1. the CVE with the highest advisory (Red Hat) score, if any CVE on the advisory has one;
+ * 2. otherwise the CVE with the highest NVD v3 score (labelled NVD);
+ * 3. otherwise no v3 score exists anywhere: the NVD record pickPrimaryNvd picks, so the header
+ *    still shows NVD's EPSS, CVSS v4 and exploit data, with no v3 score.
+ * Ties keep the advisory's CVE order. Undefined when there is nothing to show.
  */
 export function pickPrimaryAdvisoryCve<C extends AdvisoryCveScore & { name: string }>(
   cves: C[],
   nvdFor: (cveId: string) => NvdCve | undefined
-): { cve: C; cvss: AdvisoryCvss; nvd?: NvdCve } | undefined {
-  let best: { cve: C; cvss: AdvisoryCvss; nvd?: NvdCve } | undefined;
+): PrimaryAdvisoryCve<C> | undefined {
+  let best: PrimaryAdvisoryCve<C> | undefined;
+  for (const cve of cves) {
+    const score = parseScore(cve.cvss3BaseScore);
+    if (score === null) continue;
+    if (!best || score > (best.cvss.score ?? -1)) {
+      const nvd = nvdFor(cve.name);
+      best = { cveId: cve.name, cve, cvss: advisoryCvss(cve, nvd), nvd };
+    }
+  }
+  if (best) return best;
+
   for (const cve of cves) {
     const nvd = nvdFor(cve.name);
     const cvss = advisoryCvss(cve, nvd);
     if (cvss.score === null) continue;
-    if (!best || cvss.score > (best.cvss.score ?? -1)) best = { cve, cvss, nvd };
+    if (!best || cvss.score > (best.cvss.score ?? -1)) best = { cveId: cve.name, cve, cvss, nvd };
   }
-  return best;
+  if (best) return best;
+
+  const records = cves.map((c) => nvdFor(c.name)).filter((n): n is NvdCve => Boolean(n));
+  const nvd = pickPrimaryNvd(records);
+  if (!nvd) return undefined;
+  const cve = cves.find((c) => c.name.toUpperCase() === nvd.cve_id.toUpperCase());
+  return { cveId: cve?.name ?? nvd.cve_id, cve, cvss: advisoryCvss(cve, nvd), nvd };
 }
 
 /** CVSS temporal exploit-maturity ladder (1–4 filled dots). */
