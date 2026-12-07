@@ -484,10 +484,18 @@ export function CveDetailPage() {
             <ChartIcon />
             <Heading size="sm">Technical details</Heading>
           </HStack>
-          <HStack justify="space-between" mb={1}>
+          <HStack spacing={1} mb={1}>
             <Text fontSize="sm" color={muted}>
               {vectorLabel}
             </Text>
+            <MetricInfoHint
+              id="cvss_v3"
+              note={
+                vector && cvssSource
+                  ? `On this page the vector is from ${cvssSource}, the same source as the score.`
+                  : "No CVSS v3 vector is stored for this CVE."
+              }
+            />
           </HStack>
           <HStack borderWidth="1px" borderColor={borderColor} borderRadius="md" px={2} py={1} bg={insetBg} align="center">
             <Text flex="1" fontFamily="mono" fontSize="xs" lineHeight="1.6">
@@ -526,10 +534,10 @@ export function CveDetailPage() {
                   note={
                     !cwe
                       ? "No CWE is stored for this CVE."
-                      : sources?.cwe === "nvd"
-                        ? "On this page the id is from NVD."
-                        : sources?.cwe === "advisory"
-                          ? "On this page the id is from the Rocky advisory. NVD did not record one."
+                      : sources?.cwe === "advisory"
+                        ? "On this page the id is Red Hat's, from the Rocky advisory data."
+                        : sources?.cwe === "nvd"
+                          ? "On this page the id is from NVD. The Red Hat advisory data has none."
                           : "No CWE is stored for this CVE."
                   }
                 />
@@ -570,16 +578,7 @@ export function CveDetailPage() {
                   }
                 />
               </HStack>
-              <Text fontWeight="600">
-                {exploitMaturity || "unavailable"}
-                {!exploitMaturity
-                  ? ""
-                  : maturitySource === "nvd"
-                    ? " (NVD)"
-                    : maturitySource === "vector"
-                      ? " (vector)"
-                      : ""}
-              </Text>
+              <Text fontWeight="600">{exploitMaturity || "unavailable"}</Text>
             </Box>
             <Box>
               <HStack spacing={1} mb={1}>
