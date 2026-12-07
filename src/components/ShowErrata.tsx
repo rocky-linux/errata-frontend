@@ -133,6 +133,20 @@ function referenceLabel(ticket: string, sourceLink: string, sourceBy: string): s
   return [sourceBy, ticket].filter(Boolean).join(" ");
 }
 
+const CVE_ID_RE = /^CVE-\d{4}-\d{4,}$/i;
+
+/**
+ * The URL when it is on a Red Hat host, else undefined. Fix tickets come from Red Hat
+ * (Bugzilla, Jira); the advisory page links out to Red Hat only, and CVE records are
+ * reached through the app's own CVE pages, so any other host is shown as text.
+ */
+function redHatUrl(value?: string | null): string | undefined {
+  const url = safeHttpUrl(value);
+  if (!url) return undefined;
+  const host = new URL(url).hostname.toLowerCase();
+  return host === "redhat.com" || host.endsWith(".redhat.com") ? url : undefined;
+}
+
 /**
  * Only true is a recorded signal. distro-tools' V2 API sends rebootSuggested: false for every
  * advisory (kernel ones included) and omits restartSuggested, and Apollo defaults both to
@@ -720,9 +734,9 @@ export const ShowErrata = () => {
                             <UnorderedList pl={4} spacing={1}>
                               {errata.fixes?.map((fix, idx) => (
                                 <ListItem key={`${fix.ticket}-${idx}`}>
-                                  {fix.sourceLink ? (
+                                  {redHatUrl(fix.sourceLink) ? (
                                     <Link
-                                      href={safeHttpUrl(fix.sourceLink)}
+                                      href={redHatUrl(fix.sourceLink)}
                                       isExternal
                                       color={linkBlue}
                                     >
@@ -748,7 +762,19 @@ export const ShowErrata = () => {
                             </Text>
                             <UnorderedList pl={4} spacing={1}>
                               {errata.references?.map((x, idx) => (
-                                <ListItem key={idx}>{x}</ListItem>
+                                <ListItem key={idx}>
+                                  {CVE_ID_RE.test(x.trim()) ? (
+                                    <Link
+                                      as={RouterLink}
+                                      to={cvePath(x.trim())}
+                                      color={linkBlue}
+                                    >
+                                      {x.trim()}
+                                    </Link>
+                                  ) : (
+                                    x
+                                  )}
+                                </ListItem>
                               ))}
                             </UnorderedList>
                           </Box>
