@@ -712,26 +712,6 @@ export const ShowErrata = () => {
                                   ? repos.join(", ")
                                   : "Repository not recorded for these packages."}
                               </Text>
-                              {(errata.cves?.length ?? 0) > 0 && (
-                                <>
-                                  <Text fontSize="xs" color={muted} textTransform="uppercase">
-                                    Associated CVEs
-                                  </Text>
-                                  <UnorderedList pl={4} mb={3} spacing={1}>
-                                    {errata.cves?.map((cve) => (
-                                      <ListItem key={cve.name} fontSize="sm">
-                                        <Link
-                                          as={RouterLink}
-                                          to={cvePath(cve.name)}
-                                          color={linkBlue}
-                                        >
-                                          {cve.name}
-                                        </Link>
-                                      </ListItem>
-                                    ))}
-                                  </UnorderedList>
-                                </>
-                              )}
                               <Text fontSize="xs" color={muted} textTransform="uppercase">
                                 Remediation
                               </Text>
