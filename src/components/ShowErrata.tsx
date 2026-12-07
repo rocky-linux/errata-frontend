@@ -7,6 +7,7 @@ import {
   Badge,
   Box,
   Breadcrumb,
+  Button,
   BreadcrumbItem,
   BreadcrumbLink,
   Code,
@@ -32,10 +33,10 @@ import { useParams, Link as RouterLink } from "react-router-dom";
 import { getAdvisory } from "../api/client";
 import type { V2Advisory } from "../api/types";
 import {
-  advisoryCvss,
   cvssFallbackTitle,
   cvssScoreToSeverity,
   pickPrimaryAdvisoryCve,
+  severityColor,
 } from "../lib/nvd";
 import { safeHttpUrl } from "../lib/safeHttpUrl";
 import { reqap } from "../lib/reqap";
@@ -43,11 +44,7 @@ import { cvePath } from "../lib/routes";
 import { COLOR_RESF_GREEN } from "../styles";
 import { severityToText, typeToText } from "./enumToText";
 import { AdvisoryCveTable, useNvdCves } from "./VulnerabilityDetails";
-import {
-  CvssBadge,
-  ErrataMetricsStrip,
-  ErrataTitleShield,
-} from "./VulnBadges";
+import { ErrataMetricsStrip, ErrataTitleShield } from "./VulnBadges";
 
 function formatDate(raw?: string | null): string {
   if (!raw) return "—";
@@ -249,6 +246,7 @@ export const ShowErrata = () => {
     failed: nvdFailed,
   } = useNvdCves(cveNames);
 
+  const kevCount = nvdItems.filter((i) => i.kev_listed).length;
   const pkgName = errata ? primaryPackageName(errata) : null;
   const arches = errata ? collectArches(errata) : [];
   const pkgCount = errata ? packageCount(errata) : 0;
@@ -490,42 +488,53 @@ export const ShowErrata = () => {
                             p={4}
                             bg={sideBg}
                           >
-                            <Heading as="h3" size="sm" mb={3}>
-                              CVE Summary
+                            <Heading as="h3" size="sm" mb={2}>
+                              Vulnerabilities
                             </Heading>
-                            <VStack align="stretch" spacing={3}>
-                              {errata.cves?.map((cve, idx) => {
-                                const nvd = nvdById.get(cve.name.toUpperCase());
-                                const cvss = advisoryCvss(cve, nvd);
-                                const score = cvss.score;
-                                const sev = cvssScoreToSeverity(score);
-                                return (
-                                  <Box key={idx}>
-                                    <HStack justify="space-between" spacing={2}>
-                                      <Link
-                                        as={RouterLink}
-                                        to={cvePath(cve.name)}
-                                        color={linkBlue}
-                                        fontSize="sm"
-                                        fontWeight="semibold"
-                                      >
-                                        {cve.name}
-                                      </Link>
-                                      <CvssBadge
-                                        score={score}
-                                        severity={sev}
-                                        title={cvssFallbackTitle(cvss)}
-                                      />
-                                    </HStack>
-                                    {nvd?.description && (
-                                      <Text fontSize="xs" color={muted} mt={1} noOfLines={2}>
-                                        {nvd.description}
-                                      </Text>
+                            <Text fontSize="sm">
+                              {cveCount} CVE{cveCount === 1 ? "" : "s"}
+                              {primary && primary.cvss.score !== null && (
+                                <>
+                                  {" · "}
+                                  {cveCount > 1 ? "highest " : ""}
+                                  {primary.cvss.source === "advisory" ? "Red Hat " : ""}
+                                  CVSS{" "}
+                                  <Text
+                                    as="span"
+                                    fontWeight="bold"
+                                    color={severityColor(
+                                      cvssScoreToSeverity(primary.cvss.score)
                                     )}
-                                  </Box>
-                                );
-                              })}
-                            </VStack>
+                                    title={cvssFallbackTitle(primary.cvss)}
+                                  >
+                                    {primary.cvss.score.toFixed(1)}
+                                  </Text>{" "}
+                                  (
+                                  <Link
+                                    as={RouterLink}
+                                    to={cvePath(primary.cveId)}
+                                    color={linkBlue}
+                                  >
+                                    {primary.cveId}
+                                  </Link>
+                                  )
+                                </>
+                              )}
+                            </Text>
+                            {kevCount > 0 && (
+                              <Text fontSize="sm" color="orange.400" mt={1}>
+                                {kevCount} in CISA&apos;s KEV catalog
+                              </Text>
+                            )}
+                            <Button
+                              size="sm"
+                              mt={3}
+                              colorScheme="blue"
+                              variant="outline"
+                              onClick={() => setTabIndex(1)}
+                            >
+                              View all vulnerabilities
+                            </Button>
                           </Box>
                         )}
                         <Box
