@@ -304,8 +304,6 @@ export function CveDetailPage() {
   const exploitMaturity = maturitySource === "vector" && !vector ? null : storedMaturity;
   const epss = storedText(detail.epssScore) === null ? null : Number(detail.epssScore);
   const cvss = band(detail.cvssV3Score);
-  const patched = detail.contexts.filter((item) => item.status === "Patch available");
-  const vendor = patched.length ? detail.severity : null;
   const sources = detail.sources;
   // Show the score the API returns; its source goes only in the info hint, not on the card.
   const cvssSource =
@@ -345,15 +343,6 @@ export function CveDetailPage() {
           <HStack mt={3} spacing={3} align="center">
             <ErrataTitleShield />
             <Heading size="lg">{detail.cve}</Heading>
-            <Badge colorScheme={severityScheme(vendor)} fontSize="0.8rem" px={2}>
-              {vendor || "Unknown"}
-            </Badge>
-            <HStack spacing={1}>
-              <Text fontSize="sm" color={muted}>
-                (vendor severity)
-              </Text>
-              <MetricInfoHint id="vendor_severity" />
-            </HStack>
           </HStack>
           <Text mt={3} noOfLines={showDescription ? undefined : 3} maxW="46rem">
             {description}
