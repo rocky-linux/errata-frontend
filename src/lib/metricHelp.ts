@@ -46,7 +46,7 @@ export const METRIC_HELP: Record<MetricHelpId, MetricHelpEntry> = {
     summary:
       "Common Vulnerability Scoring System version 3 rates the intrinsic severity of a CVE from 0.0 to 10.0.",
     bullets: [
-      "Low is 0.1–3.9, Medium is 4.0–6.9, High is 7.0–8.9, and Critical is 9.0–10.0.",
+      "Bands use Red Hat's terms: Low is 0.1–3.9, Moderate is 4.0–6.9, Important is 7.0–8.9, and Critical is 9.0–10.0 (CVSS calls the middle two Medium and High).",
       "This score is not the vendor severity. Rocky’s advisory label can differ from this band.",
       "The vector and the individual metrics are in Technical details.",
     ],
@@ -57,7 +57,7 @@ export const METRIC_HELP: Record<MetricHelpId, MetricHelpEntry> = {
     summary: "The severity Rocky Linux published on the advisory that names a fix for this CVE.",
     bullets: [
       "It comes from the advisory, not from the CVSS score.",
-      "Red Hat Important is shown as High. Moderate or Medium is shown as Medium.",
+      "It uses Red Hat's terms: Low, Moderate, Important, and Critical.",
       "Unknown means no matching record lists a fix, so there is no advisory severity to show.",
     ],
     note: "It can disagree with the CVSS band on this page. Both are shown on purpose.",

@@ -14,6 +14,7 @@ import {
   type CvssSeverityLabel,
   type NvdCve,
 } from "../lib/nvd";
+import { displaySeverity } from "../lib/severity";
 import { MetricLabelWithInfo } from "./MetricInfoHint";
 
 const SEV_BG: Record<CvssSeverityLabel, string> = {
@@ -136,7 +137,7 @@ export function CvssScoreCard({
               {score.toFixed(1)}
             </Text>
             <Text fontSize="xs" fontWeight="bold" color={severityColor(sev)}>
-              {sev}
+              {displaySeverity(sev).toUpperCase()}
             </Text>
           </HStack>
           <Box
@@ -337,7 +338,7 @@ export function ErrataMetricsStrip({
           CVSS band
         </Text>
         <Text fontSize="lg" fontWeight="800" color={severityColor(sev)}>
-          {sev === "NONE" ? "—" : sev}
+          {sev === "NONE" ? "—" : displaySeverity(sev).toUpperCase()}
         </Text>
         {v3 !== null && (
           <Text fontSize="2xs" color="gray.500">

@@ -45,6 +45,7 @@ import {
   nvdDetailUrl,
   redHatCveUrl,
 } from "../../lib/nvd";
+import { displaySeverity } from "../../lib/severity";
 import { copyText } from "../../lib/copyText";
 import { safeHttpUrl } from "../../lib/safeHttpUrl";
 import { COLOR_RESF_GREEN } from "../../styles";
@@ -388,7 +389,7 @@ export function CveDetailPage() {
               </Text>
               {cvss && (
                 <Badge colorScheme={severityScheme(cvss)} fontSize="0.7rem">
-                  {cvss}
+                  {displaySeverity(cvss)}
                 </Badge>
               )}
             </HStack>

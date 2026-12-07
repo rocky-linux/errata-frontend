@@ -25,6 +25,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { exportUrl } from "../../api/tracker";
+import { displaySeverity } from "../../lib/severity";
 import { useDebouncedQuery, useTrackerParams } from "./params";
 
 const SEVERITIES = ["Critical", "High", "Medium", "Low", "Awaiting analysis"];
@@ -259,7 +260,7 @@ export function TrackerFilters({
                 aria-pressed={on}
                 onClick={() => toggle("severity", severity, selectedSeverities)}
               >
-                {severity}
+                {displaySeverity(severity)}
               </Button>
             );
           })}

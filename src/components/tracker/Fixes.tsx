@@ -36,6 +36,7 @@ import {
 } from "../../api/tracker";
 import { copyText } from "../../lib/copyText";
 import { safeHttpUrl } from "../../lib/safeHttpUrl";
+import { displaySeverity } from "../../lib/severity";
 import { COLOR_RESF_GREEN } from "../../styles";
 import { severityColor, TrackerFilters } from "./Filters";
 import { TrackerPager } from "./CveList";
@@ -161,7 +162,7 @@ export function FixesPage() {
                     {row.version ? ` ${row.version}` : ""}
                   </Td>
                   <Td>
-                    <Text color={`${severityColor(row.severity)}.500`}>{row.severity}</Text>
+                    <Text color={`${severityColor(row.severity)}.500`}>{displaySeverity(row.severity)}</Text>
                   </Td>
                   <Td>{row.type}</Td>
                   <Td>{row.published || "—"}</Td>
