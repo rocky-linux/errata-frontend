@@ -180,6 +180,72 @@ export function pickPrimaryNvd(items: NvdCve[]): NvdCve | undefined {
   })[0];
 }
 
+/** The CVSS fields an advisory stores for one of its CVEs (Red Hat's per-advisory score). */
+export interface AdvisoryCveScore {
+  cvss3BaseScore?: string | null;
+  cvss3ScoringVector?: string | null;
+}
+
+/** The CVSS v3 score to show for a CVE on an advisory page, and where it came from. */
+export interface AdvisoryCvss {
+  score: number | null;
+  vector: string | null;
+  /** "advisory": the advisory's stored (Red Hat) score; "nvd": NVD, used only as a fallback. */
+  source: "advisory" | "nvd" | null;
+  /** NVD's v3 score when it differs from the advisory's; shown as a labelled secondary value. */
+  nvdScore: number | null;
+}
+
+/**
+ * Red Hat's per-advisory CVSS is authoritative for the advisory; NVD is supplementary. Use the
+ * advisory's stored score and vector, and NVD's only when the advisory has no score for the CVE.
+ * The vector always comes from the same source as the score, so the metrics match the number.
+ */
+export function advisoryCvss(
+  cve?: AdvisoryCveScore | null,
+  nvd?: NvdCve | null
+): AdvisoryCvss {
+  const advisoryScore = parseScore(cve?.cvss3BaseScore);
+  const nvdScore = parseScore(nvd?.cvss_v3_score);
+  if (advisoryScore !== null) {
+    return {
+      score: advisoryScore,
+      vector: cvssVector(cve?.cvss3ScoringVector),
+      source: "advisory",
+      nvdScore: nvdScore !== null && nvdScore !== advisoryScore ? nvdScore : null,
+    };
+  }
+  const nvdVector = cvssVector(nvd?.cvss_v3_vector);
+  if (nvdScore !== null || nvdVector) {
+    return { score: nvdScore, vector: nvdVector, source: "nvd", nvdScore: null };
+  }
+  const advisoryVector = cvssVector(cve?.cvss3ScoringVector);
+  return {
+    score: null,
+    vector: advisoryVector,
+    source: advisoryVector ? "advisory" : null,
+    nvdScore: null,
+  };
+}
+
+/**
+ * The advisory CVE with the highest score from advisoryCvss (Red Hat's, else NVD's), for the
+ * advisory header. Ties keep the advisory's CVE order; undefined when nothing is scored.
+ */
+export function pickPrimaryAdvisoryCve<C extends AdvisoryCveScore & { name: string }>(
+  cves: C[],
+  nvdFor: (cveId: string) => NvdCve | undefined
+): { cve: C; cvss: AdvisoryCvss; nvd?: NvdCve } | undefined {
+  let best: { cve: C; cvss: AdvisoryCvss; nvd?: NvdCve } | undefined;
+  for (const cve of cves) {
+    const nvd = nvdFor(cve.name);
+    const cvss = advisoryCvss(cve, nvd);
+    if (cvss.score === null) continue;
+    if (!best || cvss.score > (best.cvss.score ?? -1)) best = { cve, cvss, nvd };
+  }
+  return best;
+}
+
 /** CVSS temporal exploit-maturity ladder (1–4 filled dots). */
 export const EXPLOIT_MATURITY_LEVELS = [
   "Unproven",
