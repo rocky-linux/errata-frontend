@@ -35,27 +35,18 @@ import {
   advisoryCvss,
   cvssFallbackTitle,
   cvssScoreToSeverity,
-  parseCvss3Metrics,
-  nvdExploitMaturity,
   pickPrimaryAdvisoryCve,
-  severityColor,
-  storedText,
 } from "../lib/nvd";
 import { safeHttpUrl } from "../lib/safeHttpUrl";
 import { reqap } from "../lib/reqap";
 import { cvePath } from "../lib/routes";
 import { COLOR_RESF_GREEN } from "../styles";
 import { severityToText, typeToText } from "./enumToText";
-import {
-  VulnerabilityDetails,
-  useNvdCves,
-} from "./VulnerabilityDetails";
+import { AdvisoryCveTable, useNvdCves } from "./VulnerabilityDetails";
 import {
   CvssBadge,
-  EpssMiniBar,
   ErrataMetricsStrip,
   ErrataTitleShield,
-  ExploitMaturityBadge,
 } from "./VulnBadges";
 
 function formatDate(raw?: string | null): string {
@@ -151,7 +142,7 @@ function referenceLabel(ticket: string, sourceLink: string, sourceBy: string): s
  * false, so false means "not indicated", not "no reboot needed".
  */
 function suggested(value?: boolean): string {
-  return value ? "Yes" : "Not indicated by the advisory";
+  return value ? "Yes" : "Not indicated";
 }
 
 /** Badge colour for the advisory's own severity rating. */
@@ -258,7 +249,6 @@ export const ShowErrata = () => {
     failed: nvdFailed,
   } = useNvdCves(cveNames);
 
-  const kevListed = nvdItems.some((i) => i.kev_listed);
   const pkgName = errata ? primaryPackageName(errata) : null;
   const arches = errata ? collectArches(errata) : [];
   const pkgCount = errata ? packageCount(errata) : 0;
@@ -267,10 +257,6 @@ export const ShowErrata = () => {
   const fixCount = errata?.fixes?.length ?? 0;
   const hasReferences = refCount > 0 || fixCount > 0 || Boolean(errata?.source);
   const referenceTotal = refCount + fixCount + (errata?.source ? 1 : 0);
-  const showTechnical =
-    cveNames.length > 0 ||
-    Boolean(errata?.rebootSuggested) ||
-    Boolean(errata?.restartSuggested);
 
   const earliestCvePublished = useMemo(() => {
     const dates = nvdItems
@@ -462,7 +448,6 @@ export const ShowErrata = () => {
                 {cveCount > 0 && <Tab>Vulnerabilities ({cveCount})</Tab>}
                 <Tab>Packages & Fixes{pkgCount > 0 ? ` (${pkgCount})` : ""}</Tab>
                 {hasReferences && <Tab>References ({referenceTotal})</Tab>}
-                {showTechnical && <Tab>Technical Details</Tab>}
               </TabList>
 
               <Box
@@ -576,64 +561,12 @@ export const ShowErrata = () => {
                       <Heading as="h2" size="md" mb={4}>
                         Vulnerabilities ({cveCount})
                       </Heading>
-                      <VStack align="stretch" spacing={4}>
-                        {errata.cves?.map((cve, idx) => {
-                          const nvd = nvdById.get(cve.name.toUpperCase());
-                          const cvss = advisoryCvss(cve, nvd);
-                          const score = cvss.score;
-                          const sev = cvssScoreToSeverity(score);
-                          const metrics = parseCvss3Metrics(cvss.vector);
-                          return (
-                            <Box
-                              key={idx}
-                              borderWidth="1px"
-                              borderColor={borderColor}
-                              borderRadius="md"
-                              p={4}
-                            >
-                              <HStack justify="space-between" mb={2} flexWrap="wrap" gap={2}>
-                                <Link
-                                  as={RouterLink}
-                                  to={cvePath(cve.name)}
-                                  color={linkBlue}
-                                  fontWeight="bold"
-                                >
-                                  {cve.name}
-                                </Link>
-                                <HStack>
-                                  <Text
-                                    fontSize="sm"
-                                    fontWeight="bold"
-                                    color={severityColor(sev)}
-                                  >
-                                    {sev}
-                                  </Text>
-                                  <CvssBadge
-                                    score={score}
-                                    severity={sev}
-                                    title={cvssFallbackTitle(cvss)}
-                                  />
-                                </HStack>
-                              </HStack>
-                              {(nvd?.description || storedText(cve.cwe)) && (
-                                <Text fontSize="sm" color={muted} mb={2}>
-                                  {nvd?.description || `CWE: ${storedText(cve.cwe)}`}
-                                </Text>
-                              )}
-                              <HStack spacing={4} flexWrap="wrap" fontSize="xs" color={muted}>
-                                <Text>AV: {metrics["Attack Vector"] || "—"}</Text>
-                                <Text>AC: {metrics["Attack Complexity"] || "—"}</Text>
-                                <Text>PR: {metrics["Privileges Required"] || "—"}</Text>
-                                <Text>UI: {metrics["User Interaction"] || "—"}</Text>
-                                <Box minW="100px">
-                                  <EpssMiniBar score={nvd?.epss_score} />
-                                </Box>
-                                <ExploitMaturityBadge label={nvdExploitMaturity(nvd)} />
-                              </HStack>
-                            </Box>
-                          );
-                        })}
-                      </VStack>
+                      <AdvisoryCveTable
+                        advisoryCves={errata.cves ?? []}
+                        items={nvdItems}
+                        loading={nvdLoading}
+                        failed={nvdFailed}
+                      />
                     </TabPanel>
                   )}
 
@@ -815,40 +748,6 @@ export const ShowErrata = () => {
                     </TabPanel>
                   )}
 
-                  {showTechnical && (
-                    <TabPanel px={{ base: 2, md: 4 }}>
-                      <Heading as="h2" size="md" mb={4}>
-                        Technical Details
-                      </Heading>
-                      {cveNames.length > 0 && (
-                        <VulnerabilityDetails
-                          cveNames={cveNames}
-                          advisoryCves={errata.cves}
-                          items={nvdItems}
-                          loading={nvdLoading}
-                          failed={nvdFailed}
-                        />
-                      )}
-                      <VStack align="stretch" spacing={2} mt={4} fontSize="sm">
-                        <Text>
-                          Reboot suggested: {suggested(errata.rebootSuggested)}
-                        </Text>
-                        <Text>
-                          Restart suggested: {suggested(errata.restartSuggested)}
-                        </Text>
-                        {cveNames.length > 0 && (
-                          <Text>
-                            CISA KEV:{" "}
-                            {nvdLoading
-                              ? "…"
-                              : kevListed
-                                ? "listed"
-                                : "not listed"}
-                          </Text>
-                        )}
-                      </VStack>
-                    </TabPanel>
-                  )}
                 </TabPanels>
 
                 {/* Sidebar */}
@@ -905,6 +804,12 @@ export const ShowErrata = () => {
                           <Text fontSize="xs">{arches.join(", ")}</Text>
                         </SideRow>
                       )}
+                      <SideRow label="Reboot suggested">
+                        {suggested(errata.rebootSuggested)}
+                      </SideRow>
+                      <SideRow label="Restart suggested">
+                        {suggested(errata.restartSuggested)}
+                      </SideRow>
                       {errata.source && (
                         <SideRow label="Upstream advisory">
                           <Link
