@@ -147,6 +147,15 @@ export function nvdDetailUrl(cveId: string): string {
   return `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(cveId)}`;
 }
 
+export function mitreCveUrl(cveId: string): string {
+  return `https://www.cve.org/CVERecord?id=${encodeURIComponent(cveId)}`;
+}
+
+/** Red Hat's CVE page; its paths are lower case. */
+export function redHatCveUrl(cveId: string): string {
+  return `https://access.redhat.com/security/cve/${encodeURIComponent(cveId.toLowerCase())}`;
+}
+
 /** MITRE CWE definition URL for IDs like ``CWE-22`` or ``22``. */
 export function cweDetailUrl(cweId: string): string | null {
   const m = cweId.trim().match(/^(?:CWE-)?(\d+)$/i);

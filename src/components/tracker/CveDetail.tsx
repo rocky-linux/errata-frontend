@@ -41,7 +41,9 @@ import {
   parseCvss3Metrics,
   parseScore,
   storedText,
+  mitreCveUrl,
   nvdDetailUrl,
+  redHatCveUrl,
 } from "../../lib/nvd";
 import { copyText } from "../../lib/copyText";
 import { safeHttpUrl } from "../../lib/safeHttpUrl";
@@ -625,9 +627,19 @@ function referenceItems(detail: CveDetail): Array<{ href: string; label: string;
     items.push({ href: `/${name}`, label: `${name} — Rocky Linux security advisory`, external: false });
     seen.add(name);
   }
-  const nvd = nvdDetailUrl(detail.cve);
-  items.push({ href: nvd, label: `NVD — ${detail.cve}`, external: true });
-  seen.add(nvd);
+  // The record pages every CVE has, Red Hat's first: the API's URLs when it sends them.
+  const records: Array<[string | null | undefined, string, string]> = [
+    [detail.redHatUrl, redHatCveUrl(detail.cve), "Red Hat"],
+    [detail.mitreUrl, mitreCveUrl(detail.cve), "MITRE"],
+    [detail.nvdUrl, nvdDetailUrl(detail.cve), "NVD"],
+  ];
+  for (const [fromApi, built, source] of records) {
+    const href = safeHttpUrl(fromApi) ?? built;
+    items.push({ href, label: `${source} — ${detail.cve}`, external: true });
+    // Either form may also be in the reference list; Red Hat's page answers to either case.
+    seen.add(href.toLowerCase());
+    seen.add(built.toLowerCase());
+  }
   // An API document, not an SPA route: it must not go through the router.
   const vex =
     safeHttpUrl(detail.vexUrl, window.location.origin) ??
@@ -635,8 +647,8 @@ function referenceItems(detail: CveDetail): Array<{ href: string; label: string;
   items.push({ href: vex, label: "CSAF VEX", external: true });
   for (const url of detail.references) {
     const href = safeHttpUrl(url);
-    if (!href || seen.has(href)) continue;
-    seen.add(href);
+    if (!href || seen.has(href.toLowerCase())) continue;
+    seen.add(href.toLowerCase());
     items.push({ href, label: referenceLabel(href), external: true });
   }
   return items;

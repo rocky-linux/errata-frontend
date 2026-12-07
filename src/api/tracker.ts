@@ -118,6 +118,9 @@ export interface CveDetail {
   references: string[];
   nvdUrl: string;
   vexUrl: string;
+  /** Red Hat's CVE page and the CVE.org record; older APIs omit them and the page builds them. */
+  redHatUrl?: string | null;
+  mitreUrl?: string | null;
   sources?: {
     description: "nvd" | "advisory" | null;
     cwe: "nvd" | "advisory" | null;
