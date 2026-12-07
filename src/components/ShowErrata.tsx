@@ -1,4 +1,4 @@
-import { CheckCircleIcon, ExternalLinkIcon } from "@chakra-ui/icons";
+import { CheckCircleIcon } from "@chakra-ui/icons";
 import {
   Alert,
   AlertDescription,
@@ -592,28 +592,14 @@ export const ShowErrata = () => {
                               p={4}
                             >
                               <HStack justify="space-between" mb={2} flexWrap="wrap" gap={2}>
-                                <HStack spacing={1.5}>
-                                  <Link
-                                    as={RouterLink}
-                                    to={cvePath(cve.name)}
-                                    color={linkBlue}
-                                    fontWeight="bold"
-                                  >
-                                    {cve.name}
-                                  </Link>
-                                  {safeHttpUrl(cve.sourceLink) && (
-                                    <Link
-                                      href={safeHttpUrl(cve.sourceLink)}
-                                      isExternal
-                                      color={muted}
-                                      fontSize="xs"
-                                      title={`${cve.sourceBy || "Upstream"} record for ${cve.name}`}
-                                      aria-label={`${cve.sourceBy || "Upstream"} record for ${cve.name}`}
-                                    >
-                                      <ExternalLinkIcon />
-                                    </Link>
-                                  )}
-                                </HStack>
+                                <Link
+                                  as={RouterLink}
+                                  to={cvePath(cve.name)}
+                                  color={linkBlue}
+                                  fontWeight="bold"
+                                >
+                                  {cve.name}
+                                </Link>
                                 <HStack>
                                   <Text
                                     fontSize="sm"
@@ -741,19 +727,6 @@ export const ShowErrata = () => {
                                         >
                                           {cve.name}
                                         </Link>
-                                        {cve.sourceLink ? (
-                                          <>
-                                            {" "}
-                                            <Link
-                                              href={safeHttpUrl(cve.sourceLink)}
-                                              isExternal
-                                              color={linkBlue}
-                                              fontSize="xs"
-                                            >
-                                              (upstream)
-                                            </Link>
-                                          </>
-                                        ) : null}
                                       </ListItem>
                                     ))}
                                   </UnorderedList>
