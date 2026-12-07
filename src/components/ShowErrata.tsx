@@ -1,4 +1,4 @@
-import { CheckCircleIcon } from "@chakra-ui/icons";
+import { CheckCircleIcon, ExternalLinkIcon } from "@chakra-ui/icons";
 import {
   Alert,
   AlertDescription,
@@ -35,7 +35,6 @@ import {
   advisoryCvss,
   cvssFallbackTitle,
   cvssScoreToSeverity,
-  nvdDetailUrl,
   parseCvss3Metrics,
   nvdExploitMaturity,
   pickPrimaryAdvisoryCve,
@@ -44,6 +43,7 @@ import {
 } from "../lib/nvd";
 import { safeHttpUrl } from "../lib/safeHttpUrl";
 import { reqap } from "../lib/reqap";
+import { cvePath } from "../lib/routes";
 import { COLOR_RESF_GREEN } from "../styles";
 import { severityToText, typeToText } from "./enumToText";
 import {
@@ -518,11 +518,8 @@ export const ShowErrata = () => {
                                   <Box key={idx}>
                                     <HStack justify="space-between" spacing={2}>
                                       <Link
-                                        href={safeHttpUrl(
-                                          cve.sourceLink ||
-                                            nvdDetailUrl(cve.name)
-                                        )}
-                                        isExternal
+                                        as={RouterLink}
+                                        to={cvePath(cve.name)}
                                         color={linkBlue}
                                         fontSize="sm"
                                         fontWeight="semibold"
@@ -595,16 +592,28 @@ export const ShowErrata = () => {
                               p={4}
                             >
                               <HStack justify="space-between" mb={2} flexWrap="wrap" gap={2}>
-                                <Link
-                                  href={safeHttpUrl(
-                                    cve.sourceLink || nvdDetailUrl(cve.name)
+                                <HStack spacing={1.5}>
+                                  <Link
+                                    as={RouterLink}
+                                    to={cvePath(cve.name)}
+                                    color={linkBlue}
+                                    fontWeight="bold"
+                                  >
+                                    {cve.name}
+                                  </Link>
+                                  {safeHttpUrl(cve.sourceLink) && (
+                                    <Link
+                                      href={safeHttpUrl(cve.sourceLink)}
+                                      isExternal
+                                      color={muted}
+                                      fontSize="xs"
+                                      title={`${cve.sourceBy || "Upstream"} record for ${cve.name}`}
+                                      aria-label={`${cve.sourceBy || "Upstream"} record for ${cve.name}`}
+                                    >
+                                      <ExternalLinkIcon />
+                                    </Link>
                                   )}
-                                  isExternal
-                                  color={linkBlue}
-                                  fontWeight="bold"
-                                >
-                                  {cve.name}
-                                </Link>
+                                </HStack>
                                 <HStack>
                                   <Text
                                     fontSize="sm"
@@ -727,7 +736,7 @@ export const ShowErrata = () => {
                                       <ListItem key={cve.name} fontSize="sm">
                                         <Link
                                           as={RouterLink}
-                                          to={`/cves/${encodeURIComponent(cve.name)}`}
+                                          to={cvePath(cve.name)}
                                           color={linkBlue}
                                         >
                                           {cve.name}

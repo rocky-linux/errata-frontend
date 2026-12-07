@@ -41,6 +41,7 @@ import {
   parseCvss3Metrics,
   parseScore,
   storedText,
+  nvdDetailUrl,
 } from "../../lib/nvd";
 import { copyText } from "../../lib/copyText";
 import { safeHttpUrl } from "../../lib/safeHttpUrl";
@@ -636,7 +637,7 @@ function referenceItems(detail: CveDetail): Array<{ href: string; label: string;
     items.push({ href: `/${name}`, label: `${name} — Rocky Linux security advisory`, external: false });
     seen.add(name);
   }
-  const nvd = `https://nvd.nist.gov/vuln/detail/${detail.cve}`;
+  const nvd = nvdDetailUrl(detail.cve);
   items.push({ href: nvd, label: `NVD — ${detail.cve}`, external: true });
   seen.add(nvd);
   // An API document, not an SPA route: it must not go through the router.
